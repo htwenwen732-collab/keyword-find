@@ -32,6 +32,8 @@ YouTube API 金鑰可寫入環境變數：
 $env:YOUTUBE_API_KEY = "..."
 ```
 
+FastAPI 後端從 `YOUTUBE_API_KEY` 環境變數讀取金鑰。GitHub Pages 是純前端靜態網站，使用 YouTube 搜尋時金鑰會由瀏覽器直接送至 Google；請在 Google Cloud 將金鑰限制為 YouTube Data API v3，並設定網站 HTTP referrer 限制。不要把金鑰提交到 Git。
+
 ## 測試
 
 ```powershell

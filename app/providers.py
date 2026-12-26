@@ -42,8 +42,8 @@ class BaseProvider:
                 [],
                 f"HTTP {exc.response.status_code}",
             )
-        except Exception as exc:
-            return ProviderOutcome(self.key, "error", [], str(exc))
+        except Exception:
+            return ProviderOutcome(self.key, "error", [], "Provider request failed")
 
     async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
         raise NotImplementedError
@@ -202,8 +202,8 @@ class YouTubeProvider(BaseProvider):
                 [],
                 f"HTTP {exc.response.status_code}",
             )
-        except Exception as exc:
-            return ProviderOutcome(self.key, "error", [], str(exc))
+        except Exception:
+            return ProviderOutcome(self.key, "error", [], "Provider request failed")
 
 
 class HtmlSearchProvider(BaseProvider):
