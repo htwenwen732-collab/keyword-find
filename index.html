@@ -197,16 +197,29 @@
     .result-card h3 a:hover { text-decoration: underline; }
     .result-card p { color: var(--muted); margin: 0; line-height: 1.55; }
     .result-meta { margin-top: 10px; color: var(--muted); font-size: .82rem; }
+    .external-panel {
+      min-height: auto;
+      margin-bottom: 24px;
+    }
     .external-links {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
     .external-links a {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: white;
       color: var(--green);
+      font-size: .9rem;
       font-weight: 700;
       text-decoration: none;
+    }
+    .external-links a:hover {
+      border-color: var(--green);
+      background: #f2f7f4;
     }
     footer {
       padding: 28px 0;
@@ -255,6 +268,11 @@
 
   <main class="container">
     <section id="status" class="notice" hidden></section>
+    <section id="external-section" class="panel external-panel" hidden>
+      <h2>其他繁體中文與外部來源快速搜尋</h2>
+      <p class="muted">iThome、iT 邦幫忙、科技新報、INSIDE、數位時代、104、Cake 與 Medium 的公開頁面通常限制瀏覽器跨網域讀取，因此使用下列官方搜尋連結。</p>
+      <div id="external-links" class="external-links"></div>
+    </section>
     <section id="summary" class="summary-grid" hidden></section>
 
     <section id="analysis" class="analysis-grid" hidden>
@@ -279,12 +297,6 @@
         <span id="result-count"></span>
       </div>
       <div id="results" class="results"></div>
-    </section>
-
-    <section id="external-section" class="panel" hidden>
-      <h2>其他繁體中文與外部來源快速搜尋</h2>
-      <p class="muted">iThome、iT 邦幫忙、科技新報、INSIDE、數位時代、104、Cake 與 Medium 的公開頁面通常限制瀏覽器跨網域讀取，因此使用下列官方搜尋連結。</p>
-      <div id="external-links" class="external-links"></div>
     </section>
   </main>
 
