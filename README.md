@@ -8,11 +8,17 @@
 - Dev.to
 - Stack Overflow
 - YouTube（需 `YOUTUBE_API_KEY`）
+- 維基百科（繁中）（MediaWiki API，`variant=zh-tw`；靜態版亦支援直接搜尋）
 - iThome 公開搜尋頁
+- iT 邦幫忙 公開搜尋頁
+- 科技新報 TechNews 公開搜尋頁
+- INSIDE 公開搜尋頁
+- 數位時代 公開搜尋頁
 - 104 人力銀行公開搜尋頁
+- Cake 公開搜尋頁
 - Medium 公開搜尋頁
 
-來源可能受網站反爬蟲、登入或存取規則限制；API 回應會明確列出來源狀態與錯誤。
+來源可能受網站反爬蟲、登入或存取規則限制；API 回應會明確列出來源狀態與錯誤。GitHub Pages 靜態版會直接搜尋 GitHub、Dev.to、Stack Overflow、維基百科（繁中）與 YouTube，其餘台灣繁體中文與外部網站則提供官方搜尋快速連結。
 
 ## 啟動
 

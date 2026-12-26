@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://www.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://www.googleapis.com https://zh.wikipedia.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="一次搜尋 GitHub、Dev.to、Stack Overflow 與 YouTube，分析關鍵字熱度與技能需求。">
+  <meta name="description" content="一次搜尋 GitHub、Dev.to、Stack Overflow、維基百科（繁中）與 YouTube，分析關鍵字熱度與技能需求。">
   <title>KeywordFind — 多來源關鍵字情報</title>
   <style>
     :root {
@@ -231,7 +231,7 @@
     <div class="container">
       <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
       <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
-      <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow 與 YouTube，並分析內容熱度與技能需求。</p>
+      <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow、維基百科（繁中）與 YouTube，並分析內容熱度與技能需求。</p>
       <form id="search-form" class="search-panel">
         <label for="query">關鍵字</label>
         <div class="search-row">
@@ -242,6 +242,7 @@
           <label><input type="checkbox" name="source" value="github" checked> GitHub</label>
           <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
           <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
+          <label><input type="checkbox" name="source" value="wikipedia" checked> 維基百科（繁中）</label>
           <label><input type="checkbox" name="source" value="youtube"> YouTube</label>
         </div>
         <div id="youtube-key" class="youtube-key">
@@ -281,8 +282,8 @@
     </section>
 
     <section id="external-section" class="panel" hidden>
-      <h2>其他來源快速搜尋</h2>
-      <p class="muted">104、iThome 與 Medium 的公開頁面通常限制瀏覽器跨網域讀取，因此使用下列官方搜尋連結。</p>
+      <h2>其他繁體中文與外部來源快速搜尋</h2>
+      <p class="muted">iThome、iT 邦幫忙、科技新報、INSIDE、數位時代、104、Cake 與 Medium 的公開頁面通常限制瀏覽器跨網域讀取，因此使用下列官方搜尋連結。</p>
       <div id="external-links" class="external-links"></div>
     </section>
   </main>
@@ -359,6 +360,7 @@
       if (source === "github") return fetchGitHub(query);
       if (source === "devto") return fetchDevTo(query);
       if (source === "stackoverflow") return fetchStackOverflow(query);
+      if (source === "wikipedia") return fetchWikipediaZh(query);
       if (source === "youtube") return fetchYouTube(query, youtubeKey);
       throw new Error(`未知來源：${source}`);
     }
@@ -425,6 +427,33 @@
           description: stripHtml(item.body).slice(0, 500),
           date: item.creation_date ? new Date(item.creation_date * 1000).toISOString() : null,
           meta: `${item.score} 分 · ${item.answer_count} 回答 · ${item.tags.join(", ")}`
+        }))
+      };
+    }
+
+    async function fetchWikipediaZh(query) {
+      const url = new URL("https://zh.wikipedia.org/w/api.php");
+      url.searchParams.set("action", "query");
+      url.searchParams.set("list", "search");
+      url.searchParams.set("srsearch", query);
+      url.searchParams.set("srlimit", "10");
+      url.searchParams.set("utf8", "1");
+      url.searchParams.set("variant", "zh-tw");
+      url.searchParams.set("format", "json");
+      url.searchParams.set("origin", "*");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`維基百科（繁中） HTTP ${response.status}`);
+      const data = await response.json();
+      const list = data.query && Array.isArray(data.query.search) ? data.query.search : [];
+      return {
+        items: list.map((item) => ({
+          source: "維基百科（繁中）",
+          type: "article",
+          title: item.title,
+          url: `https://zh.wikipedia.org/zh-tw/${encodeURIComponent(item.title.replace(/ /g, "_"))}`,
+          description: stripHtml(item.snippet || "").slice(0, 500),
+          date: item.timestamp || null,
+          meta: `${item.wordcount || 0} 字`
         }))
       };
     }
@@ -564,8 +593,13 @@
     function renderExternalLinks(query) {
       const encoded = encodeURIComponent(query);
       const links = [
-        ["104 人力銀行", `https://www.104.com.tw/jobs/search/?keyword=${encoded}`],
         ["iThome", `https://www.ithome.com.tw/search?keyword=${encoded}`],
+        ["iT 邦幫忙", `https://ithelp.ithome.com.tw/search?search=${encoded}`],
+        ["科技新報 TechNews", `https://technews.tw/?s=${encoded}`],
+        ["INSIDE", `https://www.inside.com.tw/search?q=${encoded}`],
+        ["數位時代", `https://www.bnext.com.tw/search?keyword=${encoded}`],
+        ["104 人力銀行", `https://www.104.com.tw/jobs/search/?keyword=${encoded}`],
+        ["Cake", `https://www.cake.me/jobs?q=${encoded}`],
         ["Medium", `https://medium.com/search?q=${encoded}`]
       ];
       document.querySelector("#external-links").innerHTML = links
@@ -595,7 +629,7 @@
       try {
         const url = new URL(String(value || ""), window.location.href);
         const allowedHosts = [
-          "github.com", "dev.to", "stackoverflow.com", "youtube.com", "www.youtube.com"
+          "github.com", "dev.to", "stackoverflow.com", "youtube.com", "www.youtube.com", "zh.wikipedia.org"
         ];
         const allowed = allowedHosts.some((host) =>
           url.hostname === host || url.hostname.endsWith(`.${host}`)

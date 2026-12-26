@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 from datetime import datetime
-from urllib.parse import quote_plus, urljoin
+from urllib.parse import quote, quote_plus, urljoin
 
 import httpx
 from bs4 import BeautifulSoup
@@ -224,7 +224,7 @@ class HtmlSearchProvider(BaseProvider):
             href = link.get("href", "")
             if not re.search(self.link_pattern, href):
                 continue
-            url = urljoin(self.search_url.split("?")[0], href)
+            url = urljoin(self.search_url.split("?")[0], href.split("#", 1)[0])
             if url in seen:
                 continue
             seen.add(url)
@@ -250,11 +250,90 @@ class HtmlSearchProvider(BaseProvider):
         return items
 
 
+class WikipediaZhProvider(BaseProvider):
+    key = "wikipedia"
+    label = "維基百科（繁中）"
+    content_type = "article"
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://zh.wikipedia.org/w/api.php",
+            params={
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": limit,
+                "utf8": "1",
+                "variant": "zh-tw",
+                "format": "json",
+            },
+        )
+        response.raise_for_status()
+        items = []
+        for item in response.json().get("query", {}).get("search", []):
+            title = item.get("title", "")
+            if not title:
+                continue
+            snippet_html = item.get("snippet") or ""
+            snippet = BeautifulSoup(snippet_html, "html.parser").get_text(" ", strip=True)
+            snippet = re.sub(r"\s+", " ", snippet)
+            slug = quote(title.replace(" ", "_"))
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=title,
+                    url=f"https://zh.wikipedia.org/zh-tw/{slug}",
+                    description=snippet[:500],
+                    published_at=parse_datetime(item.get("timestamp")),
+                    metadata={
+                        "wordcount": item.get("wordcount", 0),
+                        "pageid": item.get("pageid"),
+                        "language": "zh-TW",
+                    },
+                )
+            )
+        return items
+
+
 class ITHomeProvider(HtmlSearchProvider):
     key = "ithome"
     label = "iThome"
     search_url = "https://www.ithome.com.tw/search?keyword={}"
     link_pattern = r"/(article|news)/"
+    title_selector = "a[href]"
+
+
+class ITHelpProvider(HtmlSearchProvider):
+    key = "ithelp"
+    label = "iT 邦幫忙"
+    search_url = "https://ithelp.ithome.com.tw/search?search={}"
+    link_pattern = r"/(articles|questions)/\d+"
+    title_selector = "a[href]"
+
+
+class TechNewsProvider(HtmlSearchProvider):
+    key = "technews"
+    label = "科技新報 TechNews"
+    search_url = "https://technews.tw/?s={}"
+    link_pattern = r"/\d{4}/\d{2}/\d{2}/"
+    title_selector = "a[href]"
+
+
+class InsideProvider(HtmlSearchProvider):
+    key = "inside"
+    label = "INSIDE"
+    search_url = "https://www.inside.com.tw/search?q={}"
+    link_pattern = r"/article/\d+"
+    title_selector = "a[href]"
+
+
+class BnextProvider(HtmlSearchProvider):
+    key = "bnext"
+    label = "數位時代"
+    search_url = "https://www.bnext.com.tw/search?keyword={}"
+    link_pattern = r"/article/\d+"
     title_selector = "a[href]"
 
 
@@ -265,6 +344,15 @@ class Job104Provider(HtmlSearchProvider):
     search_url = "https://www.104.com.tw/jobs/search/?keyword={}&jobsource=joblist_b_relevance"
     link_pattern = r"/job/"
     title_selector = "a[href*='/job/']"
+
+
+class CakeProvider(HtmlSearchProvider):
+    key = "cake"
+    label = "Cake"
+    content_type = "job"
+    search_url = "https://www.cake.me/jobs?q={}"
+    link_pattern = r"/companies/[^/]+/jobs/"
+    title_selector = "a[href]"
 
 
 class MediumProvider(HtmlSearchProvider):
@@ -280,8 +368,14 @@ PROVIDER_CLASSES = {
     DevToProvider.key: DevToProvider,
     StackOverflowProvider.key: StackOverflowProvider,
     YouTubeProvider.key: YouTubeProvider,
+    WikipediaZhProvider.key: WikipediaZhProvider,
     ITHomeProvider.key: ITHomeProvider,
+    ITHelpProvider.key: ITHelpProvider,
+    TechNewsProvider.key: TechNewsProvider,
+    InsideProvider.key: InsideProvider,
+    BnextProvider.key: BnextProvider,
     Job104Provider.key: Job104Provider,
+    CakeProvider.key: CakeProvider,
     MediumProvider.key: MediumProvider,
 }
 

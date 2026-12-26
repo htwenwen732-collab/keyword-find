@@ -44,7 +44,12 @@ async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         "index.html",
-        {"sources": list(PROVIDER_CLASSES)},
+        {
+            "sources": [
+                {"key": key, "label": provider.label}
+                for key, provider in PROVIDER_CLASSES.items()
+            ]
+        },
     )
 
 
