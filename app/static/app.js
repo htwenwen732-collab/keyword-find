@@ -1,0 +1,127 @@
+const form = document.querySelector("#search-form");
+const statusBox = document.querySelector("#status");
+const summary = document.querySelector("#summary");
+const analysis = document.querySelector("#analysis");
+const resultsSection = document.querySelector("#results-section");
+const results = document.querySelector("#results");
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const query = document.querySelector("#query").value.trim();
+  const sources = [...document.querySelectorAll('input[name="source"]:checked')]
+    .map((input) => input.value);
+  statusBox.hidden = false;
+  statusBox.textContent = "正在搜尋各來源…";
+  summary.hidden = true;
+  analysis.hidden = true;
+  resultsSection.hidden = true;
+
+  try {
+    const params = new URLSearchParams({ q: query, limit: "10" });
+    if (sources.length) params.set("sources", sources.join(","));
+    const response = await fetch(`/api/search?${params}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "搜尋失敗");
+    render(data);
+  } catch (error) {
+    statusBox.textContent = error.message;
+  }
+});
+
+function render(data) {
+  statusBox.hidden = true;
+  summary.hidden = false;
+  analysis.hidden = false;
+  resultsSection.hidden = false;
+
+  summary.innerHTML = `
+    <div class="metric"><strong>${data.summary.total}</strong>結果數</div>
+    <div class="metric"><strong>${data.summary.sources_ok}</strong>成功來源</div>
+    <div class="metric"><strong>${data.summary.sources_unavailable}</strong>未完成來源</div>
+  `;
+
+  const unavailable = data.sources.filter((source) => source.status !== "ok");
+  if (unavailable.length) {
+    statusBox.hidden = false;
+    statusBox.textContent = unavailable
+      .map((source) => `${source.source}: ${source.error || source.status}`)
+      .join("；");
+  }
+
+  renderTrend(data.trend);
+  renderSkills(data.skills);
+  renderResults(data.items);
+}
+
+function renderTrend(trend) {
+  const chart = document.querySelector("#trend-chart");
+  chart.innerHTML = "";
+  if (!trend.length) {
+    chart.textContent = "目前沒有可用的發布日期。";
+    return;
+  }
+  const max = Math.max(...trend.map((item) => item.count), 1);
+  trend.forEach((item) => {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.height = `${Math.max(8, item.count / max * 150)}px`;
+    bar.title = `${item.period}: ${item.count}`;
+    bar.innerHTML = `<span>${item.period.slice(5)}</span>`;
+    chart.appendChild(bar);
+  });
+}
+
+function renderSkills(skills) {
+  const chart = document.querySelector("#skill-chart");
+  chart.innerHTML = "";
+  if (!skills.length) {
+    chart.textContent = "沒有抽取到技能關鍵字。";
+    return;
+  }
+  const max = skills[0].count;
+  skills.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "skill-row";
+    row.innerHTML = `
+      <span>${item.skill}</span>
+      <div class="skill-track"><div class="skill-fill" style="width:${item.count / max * 100}%"></div></div>
+      <strong>${item.count}</strong>
+    `;
+    chart.appendChild(row);
+  });
+}
+
+function renderResults(items) {
+  results.innerHTML = "";
+  document.querySelector("#result-count").textContent = `${items.length} 筆`;
+  if (!items.length) {
+    results.textContent = "沒有找到結果。";
+    return;
+  }
+  items.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "result-card";
+    const date = item.published_at
+      ? new Date(item.published_at).toLocaleDateString("zh-TW")
+      : "日期未提供";
+    card.innerHTML = `
+      <div>
+        <span class="source-tag">${item.source_label}</span>
+        <div class="result-meta">${item.content_type}</div>
+      </div>
+      <div>
+        <h3><a href="${item.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
+        <p>${escapeHtml(item.description)}</p>
+        <div class="result-meta">${date}</div>
+      </div>
+    `;
+    results.appendChild(card);
+  });
+}
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = value || "";
+  return element.innerHTML;
+}
+

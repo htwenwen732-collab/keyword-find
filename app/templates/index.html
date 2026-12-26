@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KeywordFind — 多來源關鍵字情報</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
+      <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
+      <p class="subtitle">彙整影音、技術社群、專業媒體與職缺，並分析內容熱度與技能需求。</p>
+      <form id="search-form" class="search-panel">
+        <label for="query">關鍵字</label>
+        <div class="search-row">
+          <input id="query" name="q" value="vibe coding" minlength="2" maxlength="100" required>
+          <button type="submit">開始分析</button>
+        </div>
+        <div id="source-options" class="source-options">
+          {% for source in sources %}
+          <label><input type="checkbox" name="source" value="{{ source }}" checked> {{ source }}</label>
+          {% endfor %}
+        </div>
+      </form>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="status" class="notice" hidden></section>
+    <section id="summary" class="summary-grid" hidden></section>
+
+    <section id="analysis" class="analysis-grid" hidden>
+      <article class="panel">
+        <h2>內容熱度</h2>
+        <p class="muted">依可取得資料的發布日期統計，不等同 Google 搜尋量。</p>
+        <div id="trend-chart" class="bars"></div>
+      </article>
+      <article class="panel">
+        <h2>技能需求排行</h2>
+        <p class="muted">由標題與摘要中的技能關鍵字抽取。</p>
+        <div id="skill-chart" class="skill-list"></div>
+      </article>
+    </section>
+
+    <section id="results-section" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SEARCH RESULTS</p>
+          <h2>搜尋結果</h2>
+        </div>
+        <span id="result-count"></span>
+      </div>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">資料來源受各平台 API、RSS 或公開頁面規則限制；無法取得時會明確顯示來源狀態。</div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

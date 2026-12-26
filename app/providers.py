@@ -1,0 +1,287 @@
+from __future__ import annotations
+
+import os
+import re
+from datetime import datetime
+from urllib.parse import quote_plus, urljoin
+
+import httpx
+from bs4 import BeautifulSoup
+from dotenv import load_dotenv
+
+from app.models import ProviderOutcome, SearchResult
+
+load_dotenv()
+
+
+def parse_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+class BaseProvider:
+    key = ""
+    label = ""
+    content_type = "article"
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self.client = client
+
+    async def fetch(self, query: str, limit: int) -> ProviderOutcome:
+        try:
+            items = await self._fetch(query, limit)
+            return ProviderOutcome(self.key, "ok", items)
+        except httpx.HTTPStatusError as exc:
+            return ProviderOutcome(
+                self.key,
+                "error",
+                [],
+                f"HTTP {exc.response.status_code}",
+            )
+        except Exception as exc:
+            return ProviderOutcome(self.key, "error", [], str(exc))
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        raise NotImplementedError
+
+
+class GitHubProvider(BaseProvider):
+    key = "github"
+    label = "GitHub"
+    content_type = "repository"
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://api.github.com/search/repositories",
+            params={
+                "q": f"{query} in:name,description,readme",
+                "sort": "updated",
+                "per_page": limit,
+            },
+            headers={"Accept": "application/vnd.github+json"},
+        )
+        response.raise_for_status()
+        items = []
+        for item in response.json().get("items", []):
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=item.get("full_name", ""),
+                    url=item.get("html_url", ""),
+                    description=item.get("description") or "",
+                    published_at=parse_datetime(item.get("updated_at")),
+                    metadata={
+                        "language": item.get("language"),
+                        "stars": item.get("stargazers_count", 0),
+                    },
+                )
+            )
+        return items
+
+
+class DevToProvider(BaseProvider):
+    key = "devto"
+    label = "Dev.to"
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://dev.to/api/articles",
+            params={"per_page": limit, "tag": query.lower().replace(" ", "-")},
+        )
+        response.raise_for_status()
+        items = []
+        for item in response.json():
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=item.get("title", ""),
+                    url=item.get("url", ""),
+                    description=item.get("description") or "",
+                    published_at=parse_datetime(item.get("published_at")),
+                    metadata={"tags": item.get("tag_list", [])},
+                )
+            )
+        return items
+
+
+class StackOverflowProvider(BaseProvider):
+    key = "stackoverflow"
+    label = "Stack Overflow"
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://api.stackexchange.com/2.3/search/advanced",
+            params={
+                "q": query,
+                "site": "stackoverflow",
+                "pagesize": limit,
+                "sort": "relevance",
+                "filter": "withbody",
+            },
+        )
+        response.raise_for_status()
+        items = []
+        for item in response.json().get("items", []):
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type="question",
+                    title=item.get("title", ""),
+                    url=item.get("link", ""),
+                    description=item.get("body", "")[:500],
+                    published_at=datetime.fromtimestamp(item["creation_date"])
+                    if item.get("creation_date")
+                    else None,
+                    metadata={
+                        "score": item.get("score", 0),
+                        "answers": item.get("answer_count", 0),
+                        "tags": item.get("tags", []),
+                    },
+                )
+            )
+        return items
+
+
+class YouTubeProvider(BaseProvider):
+    key = "youtube"
+    label = "YouTube"
+    content_type = "video"
+
+    async def fetch(self, query: str, limit: int) -> ProviderOutcome:
+        api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
+        if not api_key:
+            return ProviderOutcome(
+                self.key,
+                "unavailable",
+                [],
+                "未設定 YOUTUBE_API_KEY",
+            )
+        try:
+            response = await self.client.get(
+                "https://www.googleapis.com/youtube/v3/search",
+                params={
+                    "key": api_key,
+                    "q": query,
+                    "part": "snippet",
+                    "type": "video",
+                    "maxResults": limit,
+                    "order": "relevance",
+                },
+            )
+            response.raise_for_status()
+            items = []
+            for item in response.json().get("items", []):
+                snippet = item.get("snippet", {})
+                video_id = item.get("id", {}).get("videoId")
+                items.append(
+                    SearchResult(
+                        source=self.key,
+                        source_label=self.label,
+                        content_type=self.content_type,
+                        title=snippet.get("title", ""),
+                        url=f"https://www.youtube.com/watch?v={video_id}",
+                        description=snippet.get("description", ""),
+                        published_at=parse_datetime(snippet.get("publishedAt")),
+                        metadata={"channel": snippet.get("channelTitle")},
+                    )
+                )
+            return ProviderOutcome(self.key, "ok", items)
+        except httpx.HTTPStatusError as exc:
+            return ProviderOutcome(
+                self.key,
+                "error",
+                [],
+                f"HTTP {exc.response.status_code}",
+            )
+        except Exception as exc:
+            return ProviderOutcome(self.key, "error", [], str(exc))
+
+
+class HtmlSearchProvider(BaseProvider):
+    search_url = ""
+    link_pattern = ""
+    title_selector = ""
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            self.search_url.format(quote_plus(query)),
+            headers={"User-Agent": "KeywordFind/1.0 (research prototype)"},
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        items = []
+        seen = set()
+        for link in soup.select(self.title_selector):
+            href = link.get("href", "")
+            if not re.search(self.link_pattern, href):
+                continue
+            url = urljoin(self.search_url.split("?")[0], href)
+            if url in seen:
+                continue
+            seen.add(url)
+            title = link.get_text(" ", strip=True) or link.get("title", "")
+            if not title:
+                continue
+            parent = link.parent
+            description = parent.get_text(" ", strip=True) if parent else ""
+            description = re.sub(r"\s+", " ", description)
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=title[:200],
+                    url=url,
+                    description=description[:500],
+                    metadata={"access": "public-page"},
+                )
+            )
+            if len(items) >= limit:
+                break
+        return items
+
+
+class ITHomeProvider(HtmlSearchProvider):
+    key = "ithome"
+    label = "iThome"
+    search_url = "https://www.ithome.com.tw/search?keyword={}"
+    link_pattern = r"/(article|news)/"
+    title_selector = "a[href]"
+
+
+class Job104Provider(HtmlSearchProvider):
+    key = "104"
+    label = "104 人力銀行"
+    content_type = "job"
+    search_url = "https://www.104.com.tw/jobs/search/?keyword={}&jobsource=joblist_b_relevance"
+    link_pattern = r"/job/"
+    title_selector = "a[href*='/job/']"
+
+
+class MediumProvider(HtmlSearchProvider):
+    key = "medium"
+    label = "Medium"
+    search_url = "https://medium.com/search?q={}"
+    link_pattern = r"/@|/p/"
+    title_selector = "a[href]"
+
+
+PROVIDER_CLASSES = {
+    GitHubProvider.key: GitHubProvider,
+    DevToProvider.key: DevToProvider,
+    StackOverflowProvider.key: StackOverflowProvider,
+    YouTubeProvider.key: YouTubeProvider,
+    ITHomeProvider.key: ITHomeProvider,
+    Job104Provider.key: Job104Provider,
+    MediumProvider.key: MediumProvider,
+}
+
