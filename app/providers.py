@@ -1,17 +1,13 @@
 from __future__ import annotations
 
-import os
 import re
 from datetime import datetime
 from urllib.parse import quote, quote_plus, urljoin
 
 import httpx
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
 
 from app.models import ProviderOutcome, SearchResult
-
-load_dotenv()
 
 
 def parse_datetime(value: str | None) -> datetime | None:
@@ -149,61 +145,6 @@ class StackOverflowProvider(BaseProvider):
                 )
             )
         return items
-
-
-class YouTubeProvider(BaseProvider):
-    key = "youtube"
-    label = "YouTube"
-    content_type = "video"
-
-    async def fetch(self, query: str, limit: int) -> ProviderOutcome:
-        api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
-        if not api_key:
-            return ProviderOutcome(
-                self.key,
-                "unavailable",
-                [],
-                "未設定 YOUTUBE_API_KEY",
-            )
-        try:
-            response = await self.client.get(
-                "https://www.googleapis.com/youtube/v3/search",
-                params={
-                    "key": api_key,
-                    "q": query,
-                    "part": "snippet",
-                    "type": "video",
-                    "maxResults": limit,
-                    "order": "relevance",
-                },
-            )
-            response.raise_for_status()
-            items = []
-            for item in response.json().get("items", []):
-                snippet = item.get("snippet", {})
-                video_id = item.get("id", {}).get("videoId")
-                items.append(
-                    SearchResult(
-                        source=self.key,
-                        source_label=self.label,
-                        content_type=self.content_type,
-                        title=snippet.get("title", ""),
-                        url=f"https://www.youtube.com/watch?v={video_id}",
-                        description=snippet.get("description", ""),
-                        published_at=parse_datetime(snippet.get("publishedAt")),
-                        metadata={"channel": snippet.get("channelTitle")},
-                    )
-                )
-            return ProviderOutcome(self.key, "ok", items)
-        except httpx.HTTPStatusError as exc:
-            return ProviderOutcome(
-                self.key,
-                "error",
-                [],
-                f"HTTP {exc.response.status_code}",
-            )
-        except Exception:
-            return ProviderOutcome(self.key, "error", [], "Provider request failed")
 
 
 class HtmlSearchProvider(BaseProvider):
@@ -367,7 +308,6 @@ PROVIDER_CLASSES = {
     GitHubProvider.key: GitHubProvider,
     DevToProvider.key: DevToProvider,
     StackOverflowProvider.key: StackOverflowProvider,
-    YouTubeProvider.key: YouTubeProvider,
     WikipediaZhProvider.key: WikipediaZhProvider,
     ITHomeProvider.key: ITHomeProvider,
     ITHelpProvider.key: ITHelpProvider,

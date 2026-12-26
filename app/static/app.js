@@ -4,6 +4,7 @@ const summary = document.querySelector("#summary");
 const analysis = document.querySelector("#analysis");
 const resultsSection = document.querySelector("#results-section");
 const results = document.querySelector("#results");
+const externalSection = document.querySelector("#external-section");
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -15,6 +16,7 @@ form.addEventListener("submit", async (event) => {
   summary.hidden = true;
   analysis.hidden = true;
   resultsSection.hidden = true;
+  externalSection.hidden = true;
 
   try {
     const params = new URLSearchParams({ q: query, limit: "10" });
@@ -22,17 +24,18 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch(`/api/search?${params}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "搜尋失敗");
-    render(data);
+    render(data, query);
   } catch (error) {
     statusBox.textContent = error.message;
   }
 });
 
-function render(data) {
+function render(data, query) {
   statusBox.hidden = true;
   summary.hidden = false;
   analysis.hidden = false;
   resultsSection.hidden = false;
+  externalSection.hidden = false;
 
   summary.innerHTML = `
     <div class="metric"><strong>${data.summary.total}</strong>結果數</div>
@@ -51,6 +54,17 @@ function render(data) {
   renderTrend(data.trend);
   renderSkills(data.skills);
   renderResults(data.items);
+  renderExternalLinks(query);
+}
+
+function renderExternalLinks(query) {
+  const encoded = encodeURIComponent(query);
+  const links = [
+    ["YouTube", `https://www.youtube.com/results?search_query=${encoded}`]
+  ];
+  document.querySelector("#external-links").innerHTML = links
+    .map(([label, url]) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} →</a>`)
+    .join("");
 }
 
 function renderTrend(trend) {

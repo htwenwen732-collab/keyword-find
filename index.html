@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://www.googleapis.com https://zh.wikipedia.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://zh.wikipedia.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="一次搜尋 GitHub、Dev.to、Stack Overflow、維基百科（繁中）與 YouTube，分析關鍵字熱度與技能需求。">
+  <meta name="description" content="一次搜尋 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），分析關鍵字熱度與技能需求。">
   <title>KeywordFind — 多來源關鍵字情報</title>
   <style>
     :root {
@@ -75,19 +75,6 @@
       font-size: .9rem;
     }
     .source-options label { font-weight: 500; }
-    .youtube-key {
-      display: none;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-    .youtube-key input {
-      width: min(620px, 100%);
-      margin-top: 6px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 10px;
-    }
     main { padding: 36px 0 64px; }
     .notice {
       padding: 14px 18px;
@@ -244,7 +231,7 @@
     <div class="container">
       <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
       <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
-      <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow、維基百科（繁中）與 YouTube，並分析內容熱度與技能需求。</p>
+      <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），並分析內容熱度與技能需求。</p>
       <form id="search-form" class="search-panel">
         <label for="query">關鍵字</label>
         <div class="search-row">
@@ -256,11 +243,6 @@
           <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
           <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
           <label><input type="checkbox" name="source" value="wikipedia" checked> 維基百科（繁中）</label>
-          <label><input type="checkbox" name="source" value="youtube"> YouTube</label>
-        </div>
-        <div id="youtube-key" class="youtube-key">
-          <label for="youtube-api-key">YouTube API Key（僅在瀏覽器中使用，不會上傳）</label>
-          <input id="youtube-api-key" type="password" autocomplete="off" placeholder="AIza...">
         </div>
       </form>
     </div>
@@ -270,7 +252,7 @@
     <section id="status" class="notice" hidden></section>
     <section id="external-section" class="panel external-panel" hidden>
       <h2>其他繁體中文與外部來源快速搜尋</h2>
-      <p class="muted">iThome、iT 邦幫忙、科技新報、INSIDE、數位時代、104、Cake 與 Medium 的公開頁面通常限制瀏覽器跨網域讀取，因此使用下列官方搜尋連結。</p>
+      <p class="muted">YouTube、iThome、iT 邦幫忙、科技新報、INSIDE、數位時代、104、Cake 與 Medium 提供官方快速搜尋連結（無需 API Key，亦可避開瀏覽器跨網域限制）。</p>
       <div id="external-links" class="external-links"></div>
     </section>
     <section id="summary" class="summary-grid" hidden></section>
@@ -322,25 +304,14 @@
     const resultsSection = document.querySelector("#results-section");
     const results = document.querySelector("#results");
     const externalSection = document.querySelector("#external-section");
-    const youtubeCheckbox = document.querySelector('input[value="youtube"]');
-    const youtubeKeyBox = document.querySelector("#youtube-key");
-
-    youtubeCheckbox.addEventListener("change", () => {
-      youtubeKeyBox.style.display = youtubeCheckbox.checked ? "block" : "none";
-    });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const query = document.querySelector("#query").value.trim();
       const selected = [...document.querySelectorAll('input[name="source"]:checked')]
         .map((input) => input.value);
-      const youtubeKey = document.querySelector("#youtube-api-key").value.trim();
 
       if (!query) return;
-      if (selected.includes("youtube") && !youtubeKey) {
-        showStatus("使用 YouTube 前請輸入 API Key。", true);
-        return;
-      }
 
       showStatus("正在搜尋各來源…");
       summary.hidden = true;
@@ -350,7 +321,7 @@
 
       try {
         const outcomes = await Promise.allSettled(
-          selected.map((source) => fetchSource(source, query, youtubeKey))
+          selected.map((source) => fetchSource(source, query))
         );
         const items = [];
         const errors = [];
@@ -368,12 +339,11 @@
       }
     });
 
-    async function fetchSource(source, query, youtubeKey) {
+    async function fetchSource(source, query) {
       if (source === "github") return fetchGitHub(query);
       if (source === "devto") return fetchDevTo(query);
       if (source === "stackoverflow") return fetchStackOverflow(query);
       if (source === "wikipedia") return fetchWikipediaZh(query);
-      if (source === "youtube") return fetchYouTube(query, youtubeKey);
       throw new Error(`未知來源：${source}`);
     }
 
@@ -466,29 +436,6 @@
           description: stripHtml(item.snippet || "").slice(0, 500),
           date: item.timestamp || null,
           meta: `${item.wordcount || 0} 字`
-        }))
-      };
-    }
-
-    async function fetchYouTube(query, apiKey) {
-      const url = new URL("https://www.googleapis.com/youtube/v3/search");
-      url.searchParams.set("key", apiKey);
-      url.searchParams.set("q", query);
-      url.searchParams.set("part", "snippet");
-      url.searchParams.set("type", "video");
-      url.searchParams.set("maxResults", "10");
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`YouTube HTTP ${response.status}`);
-      const data = await response.json();
-      return {
-        items: data.items.map((item) => ({
-          source: "YouTube",
-          type: "video",
-          title: item.snippet.title,
-          url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-          description: item.snippet.description,
-          date: item.snippet.publishedAt,
-          meta: item.snippet.channelTitle
         }))
       };
     }
@@ -605,6 +552,7 @@
     function renderExternalLinks(query) {
       const encoded = encodeURIComponent(query);
       const links = [
+        ["YouTube", `https://www.youtube.com/results?search_query=${encoded}`],
         ["iThome", `https://www.ithome.com.tw/search?keyword=${encoded}`],
         ["iT 邦幫忙", `https://ithelp.ithome.com.tw/search?search=${encoded}`],
         ["科技新報 TechNews", `https://technews.tw/?s=${encoded}`],
@@ -641,7 +589,7 @@
       try {
         const url = new URL(String(value || ""), window.location.href);
         const allowedHosts = [
-          "github.com", "dev.to", "stackoverflow.com", "youtube.com", "www.youtube.com", "zh.wikipedia.org"
+          "github.com", "dev.to", "stackoverflow.com", "zh.wikipedia.org"
         ];
         const allowed = allowedHosts.some((host) =>
           url.hostname === host || url.hostname.endsWith(`.${host}`)

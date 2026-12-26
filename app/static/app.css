@@ -53,6 +53,20 @@ main { padding: 36px 0 64px; }
 .result-card h3 a:hover { text-decoration: underline; }
 .result-card p { color: var(--muted); margin: 0; line-height: 1.55; }
 .result-meta { margin-top: 10px; color: var(--muted); font-size: .82rem; }
+.external-panel { min-height: auto; margin-bottom: 24px; }
+.external-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.external-links a {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  color: var(--green);
+  font-size: .9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.external-links a:hover { border-color: var(--green); background: #f2f7f4; }
+[hidden] { display: none !important; }
 footer { padding: 28px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
 @media (max-width: 760px) {
   .hero { padding-top: 44px; }
