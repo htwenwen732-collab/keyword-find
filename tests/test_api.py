@@ -16,7 +16,7 @@ def test_sources_include_traditional_chinese_sites() -> None:
         response = client.get("/api/sources")
         assert response.status_code == 200
         keys = {item["key"] for item in response.json()["sources"]}
-        assert {"wikipedia", "ithome", "ithelp", "technews", "inside", "1111", "104", "cake"}.issubset(keys)
+        assert {"wikipedia", "udn", "ltn", "ithelp", "inside", "1111", "104", "cake"}.issubset(keys)
         assert "youtube" not in keys
 
 

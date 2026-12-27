@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from urllib.parse import quote, quote_plus, urljoin
+from email.utils import parsedate_to_datetime
+from urllib.parse import quote, quote_plus, urljoin, urlparse
+from xml.etree import ElementTree
 
 import httpx
 from bs4 import BeautifulSoup
@@ -239,22 +241,74 @@ class WikipediaZhProvider(BaseProvider):
         return items
 
 
-class ITHomeProvider(HtmlSearchProvider):
-    key = "ithome"
-    label = "iThome"
-    search_url = "https://www.ithome.com.tw/search?keyword={}"
-    # iThome rejects or serves incomplete pages to generic script user agents.
-    request_headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
-    }
-    link_pattern = r"/(?:article|news)(?:/|\.php(?:\?|$))"
-    title_selector = "a[href*='/article/'], a[href*='/news/'], a[href*='article.php']"
+class GoogleNewsSiteProvider(BaseProvider):
+    domain = ""
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://news.google.com/rss/search",
+            params={
+                "q": f"{query} site:{self.domain}",
+                "hl": "zh-TW",
+                "gl": "TW",
+                "ceid": "TW:zh-Hant",
+            },
+            headers={"User-Agent": "KeywordFind/1.0 (research prototype)"},
+        )
+        response.raise_for_status()
+        root = ElementTree.fromstring(response.content)
+        items = []
+        for entry in root.findall(".//item"):
+            title = (entry.findtext("title") or "").strip()
+            url = (entry.findtext("link") or "").strip()
+            source = entry.find("source")
+            source_url = source.get("url", "") if source is not None else ""
+            source_host = urlparse(source_url).hostname or ""
+            if not title or not url or not (
+                source_host == self.domain or source_host.endswith(f".{self.domain}")
+            ):
+                continue
+            description = BeautifulSoup(
+                entry.findtext("description") or "", "html.parser"
+            ).get_text(" ", strip=True)
+            published_at = None
+            published_text = entry.findtext("pubDate")
+            if published_text:
+                try:
+                    published_at = parsedate_to_datetime(published_text)
+                except (TypeError, ValueError):
+                    pass
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=title[:200],
+                    url=url,
+                    description=description[:500],
+                    published_at=published_at,
+                    metadata={
+                        "publisher": source.text.strip()
+                        if source is not None and source.text
+                        else self.label
+                    },
+                )
+            )
+            if len(items) >= limit:
+                break
+        return items
+
+
+class UDNProvider(GoogleNewsSiteProvider):
+    key = "udn"
+    label = "聯合新聞網"
+    domain = "udn.com"
+
+
+class LTNProvider(GoogleNewsSiteProvider):
+    key = "ltn"
+    label = "自由時報"
+    domain = "ltn.com.tw"
 
 
 class ITHelpProvider(HtmlSearchProvider):
@@ -263,23 +317,6 @@ class ITHelpProvider(HtmlSearchProvider):
     search_url = "https://ithelp.ithome.com.tw/search?search={}"
     link_pattern = r"/(articles|questions)/\d+"
     title_selector = "a[href]"
-
-
-class TechNewsProvider(HtmlSearchProvider):
-    key = "technews"
-    label = "科技新報 TechNews"
-    search_url = "https://technews.tw/?s={}"
-    request_headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
-    }
-    link_pattern = r"/\d{4}/\d{2}/\d{2}(?:/|$)"
-    title_selector = "article a[href], h2 a[href], h3 a[href]"
 
 
 class InsideProvider(HtmlSearchProvider):
@@ -330,9 +367,9 @@ PROVIDER_CLASSES = {
     DevToProvider.key: DevToProvider,
     StackOverflowProvider.key: StackOverflowProvider,
     WikipediaZhProvider.key: WikipediaZhProvider,
-    ITHomeProvider.key: ITHomeProvider,
+    UDNProvider.key: UDNProvider,
+    LTNProvider.key: LTNProvider,
     ITHelpProvider.key: ITHelpProvider,
-    TechNewsProvider.key: TechNewsProvider,
     InsideProvider.key: InsideProvider,
     Job1111Provider.key: Job1111Provider,
     Job104Provider.key: Job104Provider,
