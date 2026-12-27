@@ -9,7 +9,7 @@
 - Stack Overflow
 - 維基百科（繁中）（MediaWiki API，`variant=zh-tw`；靜態版亦支援直接搜尋）
 - 聯合新聞網（Google News RSS 關鍵字搜尋，限定 udn.com）
-- PTT（Tech_Job、Soft_Job、Stock、Lifeismoney、Gossiping 看板搜尋）
+- Mobile01 站內討論搜尋
 - iT 邦幫忙 公開搜尋頁
 - INSIDE 公開搜尋頁
 - 1111人力銀行 公開搜尋頁
@@ -20,7 +20,7 @@
 快速搜尋連結（無需 API Key）：
 
 - YouTube（`https://www.youtube.com/results?search_query=<關鍵字>`）
-- 聯合新聞網（Google News RSS 搜尋並限定 udn.com）與 PTT（Tech_Job 看板搜尋）
+- 聯合新聞網（Google News RSS 搜尋並限定 udn.com）與 Mobile01 站內搜尋
 
 來源可能受網站反爬蟲、登入或存取規則限制；API 回應會明確列出來源狀態與錯誤。GitHub Pages 靜態版會直接搜尋 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），YouTube 與台灣繁體中文／外部網站則提供官方搜尋快速連結。
 
