@@ -269,8 +269,17 @@ class TechNewsProvider(HtmlSearchProvider):
     key = "technews"
     label = "科技新報 TechNews"
     search_url = "https://technews.tw/?s={}"
-    link_pattern = r"/\d{4}/\d{2}/\d{2}/"
-    title_selector = "a[href]"
+    request_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+    link_pattern = r"/\d{4}/\d{2}/\d{2}(?:/|$)"
+    title_selector = "article a[href], h2 a[href], h3 a[href]"
 
 
 class InsideProvider(HtmlSearchProvider):
