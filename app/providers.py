@@ -321,45 +321,11 @@ class ITHelpProvider(HtmlSearchProvider):
     title_selector = "a[href]"
 
 
-class DcardProvider(BaseProvider):
+class DcardProvider(GoogleNewsSiteProvider):
     key = "dcard"
     label = "Dcard"
     content_type = "discussion"
-
-    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
-        response = await self.client.get(
-            "https://www.dcard.tw/service/api/v2/search/posts",
-            params={"query": query, "limit": limit},
-            headers={
-                "Accept": "application/json",
-                "Referer": "https://www.dcard.tw/",
-            },
-        )
-        response.raise_for_status()
-        data = response.json()
-        posts = data.get("posts", []) if isinstance(data, dict) else data
-        items = []
-        for post in posts:
-            post_id = post.get("id")
-            forum_alias = post.get("forumAlias")
-            if not post_id or not forum_alias:
-                continue
-            items.append(
-                SearchResult(
-                    source=self.key,
-                    source_label=self.label,
-                    content_type=self.content_type,
-                    title=post.get("title", ""),
-                    url=f"https://www.dcard.tw/f/{forum_alias}/p/{post_id}",
-                    description=post.get("excerpt", "") or "",
-                    published_at=parse_datetime(post.get("createdAt")),
-                    metadata={
-                        "forum": post.get("forumName") or forum_alias,
-                        "topics": post.get("topics", []),
-                    },
-                )
-            )
-        return items
+    domain = "dcard.tw"
 
 
 class Job1111Provider(HtmlSearchProvider):

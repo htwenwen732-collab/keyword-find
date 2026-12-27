@@ -80,24 +80,22 @@ def test_techorange_provider_parses_article_links() -> None:
     asyncio.run(run())
 
 
-def test_dcard_provider_parses_search_posts() -> None:
+def test_dcard_provider_parses_google_news_results() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.host == "www.dcard.tw"
-        assert request.url.params.get("query") == "人工智慧"
-        assert request.url.params.get("limit") == "5"
+        assert request.url.host == "news.google.com"
+        assert request.url.params.get("q") == "人工智慧 site:dcard.tw"
         return httpx.Response(
             200,
-            json=[
-                {
-                    "id": "123",
-                    "title": "人工智慧討論",
-                    "excerpt": "分享人工智慧的使用經驗",
-                    "forumAlias": "tech_job",
-                    "forumName": "科技工作",
-                    "createdAt": "2026-12-27T12:00:00Z",
-                    "topics": ["AI"],
-                }
-            ],
+            text=(
+                "<?xml version='1.0'?>"
+                "<rss><channel><item>"
+                "<title>人工智慧討論 - Dcard</title>"
+                "<link>https://news.google.com/rss/articles/example</link>"
+                "<pubDate>Sun, 27 Dec 2026 12:00:00 GMT</pubDate>"
+                "<description>分享人工智慧的使用經驗</description>"
+                "<source url='https://www.dcard.tw'>Dcard</source>"
+                "</item></channel></rss>"
+            ),
         )
 
     async def run() -> None:
@@ -106,8 +104,8 @@ def test_dcard_provider_parses_search_posts() -> None:
             assert outcome.status == "ok"
             assert len(outcome.items) == 1
             item = outcome.items[0]
-            assert item.title == "人工智慧討論"
-            assert item.url == "https://www.dcard.tw/f/tech_job/p/123"
+            assert item.title == "人工智慧討論 - Dcard"
+            assert item.url == "https://news.google.com/rss/articles/example"
             assert item.published_at is not None
 
     asyncio.run(run())

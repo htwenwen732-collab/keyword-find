@@ -11,7 +11,7 @@
 - 聯合新聞網（Google News RSS 關鍵字搜尋，限定 udn.com）
 - 科技報橘公開搜尋頁
 - iT 邦幫忙 公開搜尋頁
-- Dcard 公開搜尋 API
+- Dcard（Google News RSS 搜尋並限定 dcard.tw）
 - 1111人力銀行 公開搜尋頁
 - 104 人力銀行公開搜尋頁
 - Cake 公開搜尋頁
