@@ -151,11 +151,12 @@ class HtmlSearchProvider(BaseProvider):
     search_url = ""
     link_pattern = ""
     title_selector = ""
+    request_headers = {"User-Agent": "KeywordFind/1.0 (research prototype)"}
 
     async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
         response = await self.client.get(
             self.search_url.format(quote_plus(query)),
-            headers={"User-Agent": "KeywordFind/1.0 (research prototype)"},
+            headers=self.request_headers,
         )
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
@@ -242,8 +243,18 @@ class ITHomeProvider(HtmlSearchProvider):
     key = "ithome"
     label = "iThome"
     search_url = "https://www.ithome.com.tw/search?keyword={}"
-    link_pattern = r"/(article|news)/"
-    title_selector = "a[href]"
+    # iThome rejects or serves incomplete pages to generic script user agents.
+    request_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+    link_pattern = r"/(?:article|news)(?:/|\.php(?:\?|$))"
+    title_selector = "a[href*='/article/'], a[href*='/news/'], a[href*='article.php']"
 
 
 class ITHelpProvider(HtmlSearchProvider):
