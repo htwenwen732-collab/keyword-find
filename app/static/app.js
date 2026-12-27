@@ -1,4 +1,6 @@
 const form = document.querySelector("#search-form");
+const queryInput = document.querySelector("#query");
+const clearButton = document.querySelector("#clear-query");
 const statusBox = document.querySelector("#status");
 const summary = document.querySelector("#summary");
 const analysis = document.querySelector("#analysis");
@@ -6,9 +8,23 @@ const resultsSection = document.querySelector("#results-section");
 const results = document.querySelector("#results");
 const externalSection = document.querySelector("#external-section");
 
+function updateClearButton() {
+  if (clearButton) clearButton.disabled = !queryInput.value;
+}
+
+if (clearButton) {
+  updateClearButton();
+  queryInput.addEventListener("input", updateClearButton);
+  clearButton.addEventListener("click", () => {
+    queryInput.value = "";
+    updateClearButton();
+    queryInput.focus();
+  });
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const query = document.querySelector("#query").value.trim();
+  const query = queryInput.value.trim();
   const sources = [...document.querySelectorAll('input[name="source"]:checked')]
     .map((input) => input.value);
   statusBox.hidden = false;

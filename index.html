@@ -287,7 +287,8 @@
           <form id="search-form" class="search-panel">
             <label for="query">關鍵字</label>
             <div class="search-row">
-              <input id="query" value="vibe coding" minlength="2" maxlength="100" required>
+              <input id="query" value="AI" placeholder="輸入關鍵字，例如 AI" minlength="2" maxlength="100" required>
+              <button id="clear-query" class="clear-btn" type="button" aria-label="清除關鍵字">清除</button>
               <button type="submit">開始分析</button>
             </div>
             <div class="source-options">
@@ -354,6 +355,8 @@
     ];
 
     const form = document.querySelector("#search-form");
+    const queryInput = document.querySelector("#query");
+    const clearButton = document.querySelector("#clear-query");
     const statusBox = document.querySelector("#status");
     const summary = document.querySelector("#summary");
     const analysis = document.querySelector("#analysis");
@@ -361,9 +364,23 @@
     const results = document.querySelector("#results");
     const externalSection = document.querySelector("#external-section");
 
+    function updateClearButton() {
+      if (clearButton) clearButton.disabled = !queryInput.value;
+    }
+
+    if (clearButton) {
+      updateClearButton();
+      queryInput.addEventListener("input", updateClearButton);
+      clearButton.addEventListener("click", () => {
+        queryInput.value = "";
+        updateClearButton();
+        queryInput.focus();
+      });
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const query = document.querySelector("#query").value.trim();
+      const query = queryInput.value.trim();
       const selected = [...document.querySelectorAll('input[name="source"]:checked')]
         .map((input) => input.value);
 
