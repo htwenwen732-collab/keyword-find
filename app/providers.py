@@ -305,22 +305,12 @@ class UDNProvider(GoogleNewsSiteProvider):
     domain = "udn.com"
 
 
-class Mobile01Provider(HtmlSearchProvider):
-    key = "mobile01"
-    label = "Mobile01"
-    content_type = "discussion"
-    search_url = "https://www.mobile01.com/search.php?mode=list&t=forum&sd=desc&keyword={}"
-    request_headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
-    }
-    link_pattern = r"(?:^|/)topicdetail\.php(?:\?|$)"
-    title_selector = "a[href*='topicdetail.php']"
+class TechOrangeProvider(HtmlSearchProvider):
+    key = "techorange"
+    label = "科技報橘"
+    search_url = "https://techorange.com/?s={}"
+    link_pattern = r"/\d{4}/\d{2}/\d{2}/[^/]+/"
+    title_selector = "a[href]"
 
 
 class ITHelpProvider(HtmlSearchProvider):
@@ -331,12 +321,45 @@ class ITHelpProvider(HtmlSearchProvider):
     title_selector = "a[href]"
 
 
-class InsideProvider(HtmlSearchProvider):
-    key = "inside"
-    label = "INSIDE"
-    search_url = "https://www.inside.com.tw/search?q={}"
-    link_pattern = r"/article/\d+"
-    title_selector = "a[href]"
+class DcardProvider(BaseProvider):
+    key = "dcard"
+    label = "Dcard"
+    content_type = "discussion"
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        response = await self.client.get(
+            "https://www.dcard.tw/service/api/v2/search/posts",
+            params={"query": query, "limit": limit},
+            headers={
+                "Accept": "application/json",
+                "Referer": "https://www.dcard.tw/",
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+        posts = data.get("posts", []) if isinstance(data, dict) else data
+        items = []
+        for post in posts:
+            post_id = post.get("id")
+            forum_alias = post.get("forumAlias")
+            if not post_id or not forum_alias:
+                continue
+            items.append(
+                SearchResult(
+                    source=self.key,
+                    source_label=self.label,
+                    content_type=self.content_type,
+                    title=post.get("title", ""),
+                    url=f"https://www.dcard.tw/f/{forum_alias}/p/{post_id}",
+                    description=post.get("excerpt", "") or "",
+                    published_at=parse_datetime(post.get("createdAt")),
+                    metadata={
+                        "forum": post.get("forumName") or forum_alias,
+                        "topics": post.get("topics", []),
+                    },
+                )
+            )
+        return items
 
 
 class Job1111Provider(HtmlSearchProvider):
@@ -380,9 +403,9 @@ PROVIDER_CLASSES = {
     StackOverflowProvider.key: StackOverflowProvider,
     WikipediaZhProvider.key: WikipediaZhProvider,
     UDNProvider.key: UDNProvider,
-    Mobile01Provider.key: Mobile01Provider,
+    TechOrangeProvider.key: TechOrangeProvider,
     ITHelpProvider.key: ITHelpProvider,
-    InsideProvider.key: InsideProvider,
+    DcardProvider.key: DcardProvider,
     Job1111Provider.key: Job1111Provider,
     Job104Provider.key: Job104Provider,
     CakeProvider.key: CakeProvider,
