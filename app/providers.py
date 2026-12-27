@@ -270,12 +270,13 @@ class InsideProvider(HtmlSearchProvider):
     title_selector = "a[href]"
 
 
-class BnextProvider(HtmlSearchProvider):
-    key = "bnext"
-    label = "數位時代"
-    search_url = "https://www.bnext.com.tw/search?keyword={}"
-    link_pattern = r"/article/\d+"
-    title_selector = "a[href]"
+class Job1111Provider(HtmlSearchProvider):
+    key = "1111"
+    label = "1111人力銀行"
+    content_type = "job"
+    search_url = "https://www.1111.com.tw/search/job?ks={}"
+    link_pattern = r"/job/"
+    title_selector = "a[href*='/job/']"
 
 
 class Job104Provider(HtmlSearchProvider):
@@ -313,7 +314,7 @@ PROVIDER_CLASSES = {
     ITHelpProvider.key: ITHelpProvider,
     TechNewsProvider.key: TechNewsProvider,
     InsideProvider.key: InsideProvider,
-    BnextProvider.key: BnextProvider,
+    Job1111Provider.key: Job1111Provider,
     Job104Provider.key: Job104Provider,
     CakeProvider.key: CakeProvider,
     MediumProvider.key: MediumProvider,
