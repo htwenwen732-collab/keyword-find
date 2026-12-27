@@ -4,6 +4,7 @@
 
 ## 支援來源
 
+- Google 搜尋（後端透過 Google News RSS 關鍵字搜尋；靜態版提供官方 Google 搜尋快速卡片與連結）
 - GitHub repositories
 - Dev.to
 - Stack Overflow
@@ -19,6 +20,7 @@
 
 快速搜尋連結（無需 API Key）：
 
+- Google 搜尋（`https://www.google.com/search?q=<關鍵字>`）
 - YouTube（`https://www.youtube.com/results?search_query=<關鍵字>`）
 - 聯合新聞網（Google News RSS 搜尋並限定 udn.com）、科技報橘與 Dcard 快速搜尋
 

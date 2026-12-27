@@ -60,6 +60,7 @@ function render(data, query) {
 function renderExternalLinks(query) {
   const encoded = encodeURIComponent(query);
   const links = [
+    ["Google 搜尋", `https://www.google.com/search?q=${encoded}`],
     ["YouTube", `https://www.youtube.com/results?search_query=${encoded}`],
     ["聯合新聞網", `https://news.google.com/search?q=${encoded}%20site%3Audn.com&hl=zh-TW&gl=TW&ceid=TW%3Azh-Hant`],
     ["科技報橘", `https://techorange.com/?s=${encoded}`],

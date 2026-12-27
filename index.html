@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://zh.wikipedia.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="一次搜尋 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），分析關鍵字熱度與技能需求。">
+  <meta name="description" content="一次搜尋 Google 搜尋、GitHub、Dev.to、Stack Overflow 與維基百科（繁中），分析關鍵字熱度與技能需求。">
   <title>KeywordFind — 多來源關鍵字情報</title>
   <style>
     :root {
@@ -260,7 +260,7 @@
         <div class="hero-copy">
           <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
           <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
-          <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），並分析內容熱度與技能需求。</p>
+          <p class="subtitle">整合 Google 搜尋與 GitHub、Dev.to、Stack Overflow、維基百科（繁中），並分析內容熱度與技能需求。</p>
           <form id="search-form" class="search-panel">
             <label for="query">關鍵字</label>
             <div class="search-row">
@@ -268,6 +268,7 @@
               <button type="submit">開始分析</button>
             </div>
             <div class="source-options">
+              <label><input type="checkbox" name="source" value="google" checked> Google 搜尋</label>
               <label><input type="checkbox" name="source" value="github" checked> GitHub</label>
               <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
               <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
@@ -284,7 +285,7 @@
     <section id="status" class="notice" hidden></section>
     <section id="external-section" class="panel external-panel" hidden>
       <h2>其他繁體中文與外部來源快速搜尋</h2>
-      <p class="muted">YouTube、聯合新聞網、科技報橘與 Dcard 提供快速搜尋連結（無需 API Key，亦可避開瀏覽器跨網域限制）。</p>
+      <p class="muted">Google 搜尋、YouTube、聯合新聞網、科技報橘與 Dcard 等外部站台提供快速搜尋連結（無需 API Key，亦可避開瀏覽器跨網域限制）。</p>
       <div id="external-links" class="external-links"></div>
     </section>
     <section id="summary" class="summary-grid" hidden></section>
@@ -372,11 +373,29 @@
     });
 
     async function fetchSource(source, query) {
+      if (source === "google") return fetchGoogleSearch(query);
       if (source === "github") return fetchGitHub(query);
       if (source === "devto") return fetchDevTo(query);
       if (source === "stackoverflow") return fetchStackOverflow(query);
       if (source === "wikipedia") return fetchWikipediaZh(query);
       throw new Error(`未知來源：${source}`);
+    }
+
+    async function fetchGoogleSearch(query) {
+      const encoded = encodeURIComponent(query);
+      return {
+        items: [
+          {
+            source: "Google 搜尋",
+            type: "search",
+            title: `在 Google 搜尋「${query}」`,
+            url: `https://www.google.com/search?q=${encoded}`,
+            description: "靜態版無法直接抓取 Google 搜尋結果頁（受瀏覽器跨網域與反爬蟲限制）；點擊前往 Google 官方搜尋頁面查看完整結果。",
+            date: null,
+            meta: "官方搜尋連結 · 無需 API Key"
+          }
+        ]
+      };
     }
 
     async function fetchGitHub(query) {
@@ -473,7 +492,11 @@
     }
 
     function render(items, errors, query) {
-      items.sort((a, b) => (new Date(b.date || 0)) - (new Date(a.date || 0)));
+      items.sort((a, b) => {
+        if (a.type === "search" && b.type !== "search") return -1;
+        if (b.type === "search" && a.type !== "search") return 1;
+        return (new Date(b.date || 0)) - (new Date(a.date || 0));
+      });
       summary.hidden = false;
       analysis.hidden = false;
       resultsSection.hidden = false;
@@ -584,6 +607,7 @@
     function renderExternalLinks(query) {
       const encoded = encodeURIComponent(query);
       const links = [
+        ["Google 搜尋", `https://www.google.com/search?q=${encoded}`],
         ["YouTube", `https://www.youtube.com/results?search_query=${encoded}`],
         ["iT 邦幫忙", `https://ithelp.ithome.com.tw/search?search=${encoded}`],
         ["聯合新聞網", `https://news.google.com/search?q=${encoded}%20site%3Audn.com&hl=zh-TW&gl=TW&ceid=TW%3Azh-Hant`],
@@ -621,7 +645,7 @@
       try {
         const url = new URL(String(value || ""), window.location.href);
         const allowedHosts = [
-          "github.com", "dev.to", "stackoverflow.com", "zh.wikipedia.org"
+          "google.com", "github.com", "dev.to", "stackoverflow.com", "zh.wikipedia.org"
         ];
         const allowed = allowedHosts.some((host) =>
           url.hostname === host || url.hostname.endsWith(`.${host}`)

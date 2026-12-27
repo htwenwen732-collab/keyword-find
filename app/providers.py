@@ -241,14 +241,15 @@ class WikipediaZhProvider(BaseProvider):
         return items
 
 
-class GoogleNewsSiteProvider(BaseProvider):
-    domain = ""
+class GoogleNewsProvider(BaseProvider):
+    domain: str | None = None
 
     async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        search_query = f"{query} site:{self.domain}" if self.domain else query
         response = await self.client.get(
             "https://news.google.com/rss/search",
             params={
-                "q": f"{query} site:{self.domain}",
+                "q": search_query,
                 "hl": "zh-TW",
                 "gl": "TW",
                 "ceid": "TW:zh-Hant",
@@ -264,7 +265,9 @@ class GoogleNewsSiteProvider(BaseProvider):
             source = entry.find("source")
             source_url = source.get("url", "") if source is not None else ""
             source_host = urlparse(source_url).hostname or ""
-            if not title or not url or not (
+            if not title or not url:
+                continue
+            if self.domain and not (
                 source_host == self.domain or source_host.endswith(f".{self.domain}")
             ):
                 continue
@@ -297,6 +300,15 @@ class GoogleNewsSiteProvider(BaseProvider):
             if len(items) >= limit:
                 break
         return items
+
+
+class GoogleSearchProvider(GoogleNewsProvider):
+    key = "google"
+    label = "Google 搜尋"
+
+
+class GoogleNewsSiteProvider(GoogleNewsProvider):
+    domain = ""
 
 
 class UDNProvider(GoogleNewsSiteProvider):
@@ -364,6 +376,7 @@ class MediumProvider(HtmlSearchProvider):
 
 
 PROVIDER_CLASSES = {
+    GoogleSearchProvider.key: GoogleSearchProvider,
     GitHubProvider.key: GitHubProvider,
     DevToProvider.key: DevToProvider,
     StackOverflowProvider.key: StackOverflowProvider,

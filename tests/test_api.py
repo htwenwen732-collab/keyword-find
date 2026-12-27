@@ -3,7 +3,12 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.providers import DcardProvider, TechOrangeProvider, WikipediaZhProvider
+from app.providers import (
+    DcardProvider,
+    GoogleSearchProvider,
+    TechOrangeProvider,
+    WikipediaZhProvider,
+)
 
 
 def test_health() -> None:
@@ -15,9 +20,44 @@ def test_sources_include_traditional_chinese_sites() -> None:
     with TestClient(app) as client:
         response = client.get("/api/sources")
         assert response.status_code == 200
-        keys = {item["key"] for item in response.json()["sources"]}
-        assert {"wikipedia", "udn", "techorange", "ithelp", "dcard", "1111", "104", "cake"}.issubset(keys)
+        sources = response.json()["sources"]
+        assert sources[0] == {"key": "google", "label": "Google 搜尋"}
+        keys = {item["key"] for item in sources}
+        assert {"google", "wikipedia", "udn", "techorange", "ithelp", "dcard", "1111", "104", "cake"}.issubset(keys)
         assert "youtube" not in keys
+
+
+def test_google_search_provider_parses_google_news_results() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "news.google.com"
+        assert request.url.params.get("q") == "vibe coding"
+        return httpx.Response(
+            200,
+            text=(
+                "<?xml version='1.0'?>"
+                "<rss><channel><item>"
+                "<title>Vibe Coding 新聞 - 範例媒體</title>"
+                "<link>https://news.google.com/rss/articles/google-example</link>"
+                "<pubDate>Sun, 27 Dec 2026 12:00:00 GMT</pubDate>"
+                "<description>介紹 vibe coding 開發趨勢</description>"
+                "<source url='https://example.com'>範例媒體</source>"
+                "</item></channel></rss>"
+            ),
+        )
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            outcome = await GoogleSearchProvider(client).fetch("vibe coding", 5)
+            assert outcome.status == "ok"
+            assert len(outcome.items) == 1
+            item = outcome.items[0]
+            assert item.source == "google"
+            assert item.source_label == "Google 搜尋"
+            assert item.title == "Vibe Coding 新聞 - 範例媒體"
+            assert item.url == "https://news.google.com/rss/articles/google-example"
+            assert item.published_at is not None
+
+    asyncio.run(run())
 
 
 def test_wikipedia_zh_provider_parses_results() -> None:
