@@ -62,7 +62,7 @@ function renderExternalLinks(query) {
   const links = [
     ["YouTube", `https://www.youtube.com/results?search_query=${encoded}`],
     ["聯合新聞網", `https://news.google.com/search?q=${encoded}%20site%3Audn.com&hl=zh-TW&gl=TW&ceid=TW%3Azh-Hant`],
-    ["自由時報", `https://news.google.com/search?q=${encoded}%20site%3Altn.com.tw&hl=zh-TW&gl=TW&ceid=TW%3Azh-Hant`]
+    ["PTT（Tech_Job）", `https://www.ptt.cc/bbs/Tech_Job/search?q=${encoded}`]
   ];
   document.querySelector("#external-links").innerHTML = links
     .map(([label, url]) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} →</a>`)

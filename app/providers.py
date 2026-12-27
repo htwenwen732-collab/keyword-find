@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -305,10 +306,67 @@ class UDNProvider(GoogleNewsSiteProvider):
     domain = "udn.com"
 
 
-class LTNProvider(GoogleNewsSiteProvider):
-    key = "ltn"
-    label = "自由時報"
-    domain = "ltn.com.tw"
+class PTTProvider(BaseProvider):
+    key = "ptt"
+    label = "PTT"
+    boards = ("Tech_Job", "Soft_Job", "Stock", "Lifeismoney", "Gossiping")
+
+    async def _fetch(self, query: str, limit: int) -> list[SearchResult]:
+        items = []
+        errors: list[httpx.HTTPError] = []
+        responses = await asyncio.gather(
+            *(
+                self.client.get(
+                    f"https://www.ptt.cc/bbs/{board}/search",
+                    params={"q": query},
+                    cookies={"over18": "1"},
+                )
+                for board in self.boards
+            ),
+            return_exceptions=True,
+        )
+        for board, response in zip(self.boards, responses):
+            if isinstance(response, Exception):
+                if isinstance(response, httpx.HTTPError):
+                    errors.append(response)
+                continue
+            try:
+                response.raise_for_status()
+            except httpx.HTTPError as exc:
+                errors.append(exc)
+                continue
+
+            soup = BeautifulSoup(response.text, "html.parser")
+            for entry in soup.select(".r-ent"):
+                link = entry.select_one(".title a[href]")
+                if link is None:
+                    continue
+                title = link.get_text(" ", strip=True)
+                href = link.get("href", "")
+                if not title or not href:
+                    continue
+                date_node = entry.select_one(".meta .date")
+                items.append(
+                    SearchResult(
+                        source=self.key,
+                        source_label=self.label,
+                        content_type="discussion",
+                        title=title[:200],
+                        url=urljoin("https://www.ptt.cc", href),
+                        description=f"看板：{board}",
+                        metadata={
+                            "board": board,
+                            "date": date_node.get_text(" ", strip=True)
+                            if date_node
+                            else "",
+                        },
+                    )
+                )
+                if len(items) >= limit:
+                    return items
+        if errors and not items and len(errors) == len(self.boards):
+            raise errors[0]
+        return items
 
 
 class ITHelpProvider(HtmlSearchProvider):
@@ -368,7 +426,7 @@ PROVIDER_CLASSES = {
     StackOverflowProvider.key: StackOverflowProvider,
     WikipediaZhProvider.key: WikipediaZhProvider,
     UDNProvider.key: UDNProvider,
-    LTNProvider.key: LTNProvider,
+    PTTProvider.key: PTTProvider,
     ITHelpProvider.key: ITHelpProvider,
     InsideProvider.key: InsideProvider,
     Job1111Provider.key: Job1111Provider,
