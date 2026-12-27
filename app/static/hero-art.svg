@@ -1,37 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 250" role="img" aria-labelledby="title desc">
-  <title id="title">搜尋中的有趣機器人</title>
-  <desc id="desc">一個戴著放大鏡的綠色小機器人，周圍有閃亮的關鍵字星星。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="title desc">
+  <title id="title">多來源搜尋儀表板</title>
+  <desc id="desc">深色分析介面、搜尋放大鏡與資料趨勢圖。</desc>
   <defs>
-    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#d9f57f"/>
-      <stop offset="1" stop-color="#63b838"/>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#182b40"/>
+      <stop offset="1" stop-color="#0c1928"/>
     </linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1d4915" flood-opacity=".28"/>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8af0df"/>
+      <stop offset="1" stop-color="#38b7aa"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000814" flood-opacity=".48"/>
     </filter>
   </defs>
   <g filter="url(#shadow)">
-    <path d="M65 142c4-53 46-92 99-92 57 0 103 44 103 101 0 59-49 82-106 82-67 0-101-38-96-91Z" fill="#fcfff8"/>
-    <path d="M94 160c0-40 29-70 70-70 39 0 70 31 70 70 0 42-31 70-70 70-40 0-70-29-70-70Z" fill="url(#body)"/>
-    <path d="M121 130c8-12 20-18 34-18 17 0 30 8 38 22" fill="none" stroke="#1f4a16" stroke-width="9" stroke-linecap="round"/>
-    <circle cx="139" cy="157" r="8" fill="#1f4a16"/>
-    <circle cx="190" cy="157" r="8" fill="#1f4a16"/>
-    <path d="M151 184c10 8 21 8 31 0" fill="none" stroke="#1f4a16" stroke-width="7" stroke-linecap="round"/>
-    <path d="M145 95c-5-20 3-32 17-39" fill="none" stroke="#1f4a16" stroke-width="8" stroke-linecap="round"/>
-    <circle cx="165" cy="53" r="9" fill="#d9f57f"/>
-    <path d="M215 105c23-23 50-22 68-2" fill="none" stroke="#fcfff8" stroke-width="10" stroke-linecap="round"/>
-    <circle cx="242" cy="105" r="40" fill="#1f4a16" stroke="#d9f57f" stroke-width="8"/>
-    <circle cx="242" cy="105" r="28" fill="#fcfff8"/>
-    <path d="M270 132l27 27" fill="none" stroke="#d9f57f" stroke-width="12" stroke-linecap="round"/>
+    <rect x="45" y="36" width="310" height="218" rx="20" fill="url(#screen)" stroke="#38516b" stroke-width="2"/>
+    <path d="M45 59a23 23 0 0 1 23-23h264a23 23 0 0 1 23 23v14H45Z" fill="#1b3047"/>
+    <circle cx="68" cy="56" r="4" fill="#f17f80"/>
+    <circle cx="82" cy="56" r="4" fill="#e7c36b"/>
+    <circle cx="96" cy="56" r="4" fill="#64d6bd"/>
+    <rect x="66" y="92" width="138" height="14" rx="7" fill="#d8e5f2" opacity=".93"/>
+    <rect x="66" y="115" width="94" height="7" rx="3.5" fill="#71869d" opacity=".74"/>
+    <rect x="66" y="146" width="268" height="81" rx="11" fill="#101f30" stroke="#263c54"/>
+    <path d="M82 207h236" stroke="#30465c" stroke-width="1.5"/>
+    <path d="M82 188h236M82 169h236" stroke="#263a51" stroke-width="1" stroke-dasharray="4 6"/>
+    <path d="m88 199 37-15 34 8 35-25 34 12 35-31 40 9" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#a4f2e4" stroke="#123044" stroke-width="3">
+      <circle cx="125" cy="184" r="5"/><circle cx="159" cy="192" r="5"/><circle cx="194" cy="167" r="5"/>
+      <circle cx="228" cy="179" r="5"/><circle cx="263" cy="148" r="5"/><circle cx="303" cy="157" r="5"/>
+    </g>
+    <rect x="222" y="91" width="110" height="25" rx="12.5" fill="#153548" stroke="#2d6970"/>
+    <circle cx="238" cy="103.5" r="4" fill="#66ddc9"/>
+    <rect x="249" y="100" width="67" height="7" rx="3.5" fill="#7fa0b4"/>
   </g>
-  <g fill="#d9f57f">
-    <path d="M54 53l5 13 13 5-13 5-5 13-5-13-13-5 13-5 5-13Z"/>
-    <path d="M279 44l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z"/>
-    <circle cx="35" cy="111" r="7"/>
+  <g transform="translate(280 186) rotate(-12)">
+    <circle cx="0" cy="0" r="48" fill="#0c1928" stroke="#87eadb" stroke-width="7"/>
+    <circle cx="0" cy="0" r="34" fill="#153044" stroke="#2e6470" stroke-width="2"/>
+    <path d="M25 34 65 74" stroke="#87eadb" stroke-width="13" stroke-linecap="round"/>
+    <path d="m-16 5 13-13 11 9 16-19" fill="none" stroke="#a4f2e4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <g fill="#fcfff8" opacity=".9">
-    <circle cx="78" cy="28" r="4"/>
-    <circle cx="297" cy="164" r="5"/>
-    <circle cx="49" cy="209" r="4"/>
+  <g fill="#75decf">
+    <circle cx="38" cy="100" r="3"/><circle cx="363" cy="69" r="4"/><circle cx="76" cy="274" r="3"/>
   </g>
+  <path d="m28 159 4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10ZM365 225l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z" fill="#438f95" opacity=".8"/>
 </svg>
