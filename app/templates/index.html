@@ -9,21 +9,26 @@
 <body>
   <header class="hero">
     <div class="container">
-      <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
-      <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
-      <p class="subtitle">彙整影音、技術社群、專業媒體與職缺，並分析內容熱度與技能需求。</p>
-      <form id="search-form" class="search-panel">
-        <label for="query">關鍵字</label>
-        <div class="search-row">
-          <input id="query" name="q" value="vibe coding" minlength="2" maxlength="100" required>
-          <button type="submit">開始分析</button>
+      <div class="hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
+          <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
+          <p class="subtitle">彙整影音、技術社群、專業媒體與職缺，並分析內容熱度與技能需求。</p>
+          <form id="search-form" class="search-panel">
+            <label for="query">關鍵字</label>
+            <div class="search-row">
+              <input id="query" name="q" value="vibe coding" minlength="2" maxlength="100" required>
+              <button type="submit">開始分析</button>
+            </div>
+            <div id="source-options" class="source-options">
+              {% for source in sources %}
+              <label><input type="checkbox" name="source" value="{{ source.key }}" checked> {{ source.label }}</label>
+              {% endfor %}
+            </div>
+          </form>
         </div>
-        <div id="source-options" class="source-options">
-          {% for source in sources %}
-          <label><input type="checkbox" name="source" value="{{ source.key }}" checked> {{ source.label }}</label>
-          {% endfor %}
-        </div>
-      </form>
+        <img class="hero-art" src="/static/hero-art.svg" alt="" aria-hidden="true">
+      </div>
     </div>
   </header>
 

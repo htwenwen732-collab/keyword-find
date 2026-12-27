@@ -28,6 +28,26 @@
     }
     .container { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
     .hero { padding: 72px 0 48px; background: var(--ink); color: white; }
+    .hero-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 28px;
+      align-items: start;
+    }
+    .hero-copy { min-width: 0; }
+    .hero-art {
+      display: block;
+      width: 100%;
+      margin-top: -26px;
+      animation: hero-float 5s ease-in-out infinite;
+    }
+    @keyframes hero-float {
+      0%, 100% { transform: translateY(0) rotate(-1deg); }
+      50% { transform: translateY(-10px) rotate(1deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-art { animation: none; }
+    }
     .hero h1 {
       max-width: 820px;
       font-size: clamp(2.4rem, 6vw, 5.2rem);
@@ -217,6 +237,13 @@
     [hidden] { display: none !important; }
     @media (max-width: 760px) {
       .hero { padding-top: 44px; }
+      .hero-layout { grid-template-columns: 1fr; }
+      .hero-art {
+        width: min(240px, 75%);
+        margin: -14px auto 12px;
+        grid-row: 1;
+      }
+      .hero-copy { grid-row: 2; }
       .search-row, .analysis-grid, .summary-grid {
         grid-template-columns: 1fr;
         flex-direction: column;
@@ -229,22 +256,27 @@
 <body>
   <header class="hero">
     <div class="container">
-      <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
-      <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
-      <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），並分析內容熱度與技能需求。</p>
-      <form id="search-form" class="search-panel">
-        <label for="query">關鍵字</label>
-        <div class="search-row">
-          <input id="query" value="vibe coding" minlength="2" maxlength="100" required>
-          <button type="submit">開始分析</button>
+      <div class="hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
+          <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
+          <p class="subtitle">直接從瀏覽器查詢 GitHub、Dev.to、Stack Overflow 與維基百科（繁中），並分析內容熱度與技能需求。</p>
+          <form id="search-form" class="search-panel">
+            <label for="query">關鍵字</label>
+            <div class="search-row">
+              <input id="query" value="vibe coding" minlength="2" maxlength="100" required>
+              <button type="submit">開始分析</button>
+            </div>
+            <div class="source-options">
+              <label><input type="checkbox" name="source" value="github" checked> GitHub</label>
+              <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
+              <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
+              <label><input type="checkbox" name="source" value="wikipedia" checked> 維基百科（繁中）</label>
+            </div>
+          </form>
         </div>
-        <div class="source-options">
-          <label><input type="checkbox" name="source" value="github" checked> GitHub</label>
-          <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
-          <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
-          <label><input type="checkbox" name="source" value="wikipedia" checked> 維基百科（繁中）</label>
-        </div>
-      </form>
+        <img class="hero-art" src="app/static/hero-art.svg" alt="" aria-hidden="true">
+      </div>
     </div>
   </header>
 
