@@ -3,7 +3,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.providers import WikipediaZhProvider
+from app.providers import Mobile01Provider, WikipediaZhProvider
 
 
 def test_health() -> None:
@@ -51,6 +51,31 @@ def test_wikipedia_zh_provider_parses_results() -> None:
             assert item.url.startswith("https://zh.wikipedia.org/zh-tw/")
             assert "<span" not in item.description
             assert item.published_at is not None
+
+    asyncio.run(run())
+
+
+def test_mobile01_provider_parses_relative_topic_links() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "www.mobile01.com"
+        assert request.url.params.get("keyword") == "人工智慧"
+        return httpx.Response(
+            200,
+            text=(
+                '<a href="topicdetail.php?f=123&amp;t=456">'
+                "人工智慧討論"
+                "</a>"
+            ),
+        )
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            outcome = await Mobile01Provider(client).fetch("人工智慧", 5)
+            assert outcome.status == "ok"
+            assert len(outcome.items) == 1
+            item = outcome.items[0]
+            assert item.title == "人工智慧討論"
+            assert item.url == "https://www.mobile01.com/topicdetail.php?f=123&t=456"
 
     asyncio.run(run())
 

@@ -319,7 +319,7 @@ class Mobile01Provider(HtmlSearchProvider):
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     }
-    link_pattern = r"/topicdetail\.php(?:\?|$)"
+    link_pattern = r"(?:^|/)topicdetail\.php(?:\?|$)"
     title_selector = "a[href*='topicdetail.php']"
 
 
