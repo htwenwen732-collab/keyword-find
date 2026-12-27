@@ -25,8 +25,10 @@ if (clearButton) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const query = queryInput.value.trim();
-  const sources = [...document.querySelectorAll('input[name="source"]:checked')]
+  const selected = [...document.querySelectorAll('input[name="source"]:checked')]
     .map((input) => input.value);
+  const showExternalZh = selected.includes("external_zh");
+  const sources = selected.filter((value) => value !== "external_zh");
   statusBox.hidden = false;
   statusBox.textContent = "正在搜尋各來源…";
   summary.hidden = true;
@@ -34,24 +36,31 @@ form.addEventListener("submit", async (event) => {
   resultsSection.hidden = true;
   externalSection.hidden = true;
 
+  if (!sources.length && showExternalZh) {
+    statusBox.hidden = true;
+    externalSection.hidden = false;
+    renderExternalLinks(query);
+    return;
+  }
+
   try {
     const params = new URLSearchParams({ q: query, limit: "10" });
     if (sources.length) params.set("sources", sources.join(","));
     const response = await fetch(`/api/search?${params}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "搜尋失敗");
-    render(data, query);
+    render(data, query, showExternalZh);
   } catch (error) {
     statusBox.textContent = error.message;
   }
 });
 
-function render(data, query) {
+function render(data, query, showExternalZh = true) {
   statusBox.hidden = true;
   summary.hidden = false;
   analysis.hidden = false;
   resultsSection.hidden = false;
-  externalSection.hidden = false;
+  externalSection.hidden = !showExternalZh;
 
   summary.innerHTML = `
     <div class="metric"><strong>${data.summary.total}</strong>結果數</div>
@@ -70,7 +79,7 @@ function render(data, query) {
   renderTrend(data.trend);
   renderSkills(data.skills);
   renderResults(data.items);
-  renderExternalLinks(query);
+  if (showExternalZh) renderExternalLinks(query);
 }
 
 function renderExternalLinks(query) {

@@ -297,6 +297,7 @@
               <label><input type="checkbox" name="source" value="devto" checked> Dev.to</label>
               <label><input type="checkbox" name="source" value="stackoverflow" checked> Stack Overflow</label>
               <label><input type="checkbox" name="source" value="wikipedia" checked> 維基百科（繁中）</label>
+              <label><input type="checkbox" name="source" value="external_zh" checked> 其他繁體中文網站結果</label>
             </div>
           </form>
         </div>
@@ -383,6 +384,8 @@
       const query = queryInput.value.trim();
       const selected = [...document.querySelectorAll('input[name="source"]:checked')]
         .map((input) => input.value);
+      const showExternalZh = selected.includes("external_zh");
+      const apiSources = selected.filter((source) => source !== "external_zh");
 
       if (!query) return;
 
@@ -394,7 +397,7 @@
 
       try {
         const outcomes = await Promise.allSettled(
-          selected.map((source) => fetchSource(source, query))
+          apiSources.map((source) => fetchSource(source, query))
         );
         const items = [];
         const errors = [];
@@ -403,10 +406,10 @@
             items.push(...outcome.value.items);
             if (outcome.value.error) errors.push(outcome.value.error);
           } else {
-            errors.push(`${selected[index]}：${outcome.reason.message}`);
+            errors.push(`${apiSources[index]}：${outcome.reason.message}`);
           }
         });
-        render(items, errors, query);
+        render(items, errors, query, showExternalZh);
       } catch (error) {
         showStatus(error.message, true);
       }
@@ -531,7 +534,7 @@
       };
     }
 
-    function render(items, errors, query) {
+    function render(items, errors, query, showExternalZh = true) {
       items.sort((a, b) => {
         if (a.type === "search" && b.type !== "search") return -1;
         if (b.type === "search" && a.type !== "search") return 1;
@@ -540,7 +543,7 @@
       summary.hidden = false;
       analysis.hidden = false;
       resultsSection.hidden = false;
-      externalSection.hidden = false;
+      externalSection.hidden = !showExternalZh;
 
       summary.innerHTML = `
         <div class="metric"><strong>${items.length}</strong>結果數</div>
@@ -554,7 +557,7 @@
       renderTrend(items);
       renderSkills(items);
       renderResults(items);
-      renderExternalLinks(query);
+      if (showExternalZh) renderExternalLinks(query);
     }
 
     function renderTrend(items) {
