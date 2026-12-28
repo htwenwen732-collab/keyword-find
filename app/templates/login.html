@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登入 — KeywordFind</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="login-page">
+  <main class="login-wrapper">
+    <section class="login-card">
+      <p class="eyebrow">KEYWORD FIND</p>
+      <h1>登入系統</h1>
+      <p class="subtitle">請輸入管理員帳號與密碼以使用 KeywordFind。</p>
+
+      {% if error %}
+      <div class="notice error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/login" class="login-form">
+        <div class="login-field">
+          <label for="username">帳號</label>
+          <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+        </div>
+        <div class="login-field">
+          <label for="password">密碼</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="login-submit">登入</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

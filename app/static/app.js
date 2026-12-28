@@ -47,6 +47,10 @@ form.addEventListener("submit", async (event) => {
     const params = new URLSearchParams({ q: query, limit: "10" });
     if (sources.length) params.set("sources", sources.join(","));
     const response = await fetch(`/api/search?${params}`);
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "搜尋失敗");
     render(data, query, showExternalZh);

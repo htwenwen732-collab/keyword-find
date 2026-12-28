@@ -11,7 +11,15 @@
     <div class="container">
       <div class="hero-layout">
         <div class="hero-copy">
-          <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
+          <div class="hero-topbar">
+            <p class="eyebrow">MULTI-SOURCE INTELLIGENCE</p>
+            {% if auth_enabled %}
+            <form method="post" action="/logout" class="logout-form">
+              <span class="logout-user">{{ current_user }}</span>
+              <button type="submit" class="logout-btn">登出</button>
+            </form>
+            {% endif %}
+          </div>
           <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
           <p class="subtitle">彙整影音、技術社群、專業媒體與職缺，並分析內容熱度與技能需求。</p>
           <form id="search-form" class="search-panel">
