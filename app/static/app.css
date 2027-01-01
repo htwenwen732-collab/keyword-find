@@ -245,6 +245,35 @@ main { padding: 38px 0 64px; }
 }
 .external-links a:hover { background: var(--sky-light); }
 
+.related-ai-panel { min-height: auto; margin-bottom: 36px; }
+.related-ai-links { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 16px; }
+.related-ai-links a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 58px;
+  padding: 10px;
+  color: var(--deep-ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  font-size: .88rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.related-ai-links a:hover { background: var(--sky-light); transform: translateY(-2px); }
+.related-rank {
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: var(--deep-ink);
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
 [hidden] { display: none !important; }
 
 footer { padding: 28px 0; color: var(--muted); border-top: 3px solid var(--ink); background: #fffdf7; font-size: .88rem; }
@@ -317,6 +346,7 @@ footer { padding: 28px 0; color: var(--muted); border-top: 3px solid var(--ink);
   .search-row { flex-direction: column; }
   .search-row button { width: 100%; }
   .analysis-grid, .summary-grid { grid-template-columns: 1fr; }
+  .related-ai-links { grid-template-columns: 1fr; }
   .result-card { grid-template-columns: 1fr; }
   .skill-row { grid-template-columns: 100px 1fr 25px; }
   .login-card { padding: 30px 24px; }

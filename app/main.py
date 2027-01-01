@@ -170,6 +170,17 @@ async def sources() -> dict[str, list[dict[str, str]]]:
     }
 
 
+@app.get("/api/related-ai-searches", dependencies=[Depends(require_api_auth)])
+async def related_ai_searches(
+    q: str = Query(min_length=2, max_length=100),
+) -> dict[str, object]:
+    query = q.strip()
+    if not query:
+        raise HTTPException(status_code=422, detail="關鍵字不可為空")
+    items = await search_service.fetch_related_ai_searches(query)
+    return {"query": query, "items": items}
+
+
 @app.get("/api/search", dependencies=[Depends(require_api_auth)])
 async def search(
     q: str = Query(min_length=2, max_length=100),

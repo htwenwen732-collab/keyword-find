@@ -156,3 +156,36 @@ def test_search_rejects_unknown_source() -> None:
         response = client.get("/api/search?q=vibe&sources=unknown")
         assert response.status_code == 422
 
+
+def test_search_service_returns_top_five_ai_suggestions() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "suggestqueries.google.com"
+        return httpx.Response(
+            200,
+            json=[
+                "人工智慧",
+                [
+                    "人工智慧趨勢",
+                    "人工智慧工具",
+                    "人工智慧應用",
+                    "人工智慧教學",
+                    "人工智慧課程",
+                ],
+            ],
+        )
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            from app.search_service import SearchService
+
+            service = SearchService()
+            await service.client.aclose()
+            service.client = client
+            suggestions = await service.fetch_related_ai_searches("人工智慧")
+            assert len(suggestions) == 5
+            assert suggestions[0]["term"] == "人工智慧趨勢"
+            assert suggestions[0]["url"].startswith("https://www.google.com/search?q=")
+            await service.close()
+
+    asyncio.run(run())
+

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from urllib.parse import quote_plus
 
 import httpx
 
@@ -27,6 +28,7 @@ class SearchService:
         sources: list[str],
         limit_per_source: int,
     ) -> dict[str, object]:
+        related_searches = await self.fetch_related_ai_searches(query)
         selected = [source for source in sources if source in PROVIDER_CLASSES]
         if not selected:
             selected = list(PROVIDER_CLASSES)
@@ -63,6 +65,7 @@ class SearchService:
             "sources": statuses,
             "trend": analyze_trend(items),
             "skills": analyze_skills(items),
+            "related_ai_searches": related_searches,
             "summary": {
                 "total": len(items),
                 "sources_ok": sum(s["status"] == "ok" for s in statuses),
@@ -71,4 +74,47 @@ class SearchService:
                 ),
             },
         }
+
+    async def fetch_related_ai_searches(self, query: str) -> list[dict[str, str]]:
+        prefixes = ("", "AI ", "人工智慧 ")
+        seen: set[str] = set()
+        suggestions: list[dict[str, str]] = []
+        ai_terms = ("ai", "人工智慧", "生成式", "機器學習", "deep learning", "llm", "chatgpt")
+
+        for prefix in prefixes:
+            suggestion_query = f"{prefix}{query}".strip()
+            try:
+                response = await self.client.get(
+                    "https://suggestqueries.google.com/complete/search",
+                    params={
+                        "client": "firefox",
+                        "hl": "zh-TW",
+                        "gl": "tw",
+                        "q": suggestion_query,
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+            except (httpx.HTTPError, ValueError):
+                continue
+
+            values = payload[1] if isinstance(payload, list) and len(payload) > 1 else []
+            for value in values:
+                if not isinstance(value, str):
+                    continue
+                normalized = value.strip()
+                key = normalized.casefold()
+                if not normalized or key in seen:
+                    continue
+                if any(term in key for term in ai_terms) or prefix:
+                    seen.add(key)
+                    suggestions.append(
+                        {
+                            "term": normalized,
+                            "url": f"https://www.google.com/search?q={quote_plus(normalized)}",
+                        }
+                    )
+                if len(suggestions) >= 5:
+                    return suggestions
+        return suggestions
 

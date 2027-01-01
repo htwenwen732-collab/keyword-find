@@ -7,6 +7,7 @@ const analysis = document.querySelector("#analysis");
 const resultsSection = document.querySelector("#results-section");
 const results = document.querySelector("#results");
 const externalSection = document.querySelector("#external-section");
+const relatedAiSection = document.querySelector("#related-ai-section");
 
 function updateClearButton() {
   if (clearButton) clearButton.disabled = !queryInput.value;
@@ -35,11 +36,13 @@ form.addEventListener("submit", async (event) => {
   analysis.hidden = true;
   resultsSection.hidden = true;
   externalSection.hidden = true;
+  relatedAiSection.hidden = true;
 
   if (!sources.length && showExternalZh) {
     statusBox.hidden = true;
     externalSection.hidden = false;
     renderExternalLinks(query);
+    renderRelatedAiOnly(query);
     return;
   }
 
@@ -65,6 +68,7 @@ function render(data, query, showExternalZh = true) {
   analysis.hidden = false;
   resultsSection.hidden = false;
   externalSection.hidden = !showExternalZh;
+  relatedAiSection.hidden = false;
 
   summary.innerHTML = `
     <div class="metric"><strong>${data.summary.total}</strong>結果數</div>
@@ -82,8 +86,44 @@ function render(data, query, showExternalZh = true) {
 
   renderTrend(data.trend);
   renderSkills(data.skills);
+  renderRelatedAiSearches(data.related_ai_searches, query);
   renderResults(data.items);
   if (showExternalZh) renderExternalLinks(query);
+}
+
+function renderRelatedAiSearches(items, query) {
+  document.querySelector("#related-ai-query").textContent = query;
+  const container = document.querySelector("#related-ai-links");
+  container.innerHTML = "";
+  if (!items || !items.length) {
+    container.textContent = "目前沒有取得 AI 相關搜尋建議。";
+    return;
+  }
+  container.innerHTML = items.map((item, index) => `
+    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+      <span class="related-rank">${index + 1}</span>
+      <span>${escapeHtml(item.term)}</span>
+    </a>
+  `).join("");
+}
+
+async function renderRelatedAiOnly(query) {
+  relatedAiSection.hidden = false;
+  document.querySelector("#related-ai-query").textContent = query;
+  const container = document.querySelector("#related-ai-links");
+  container.textContent = "正在取得熱門搜尋建議…";
+  try {
+    const response = await fetch(`/api/related-ai-searches?q=${encodeURIComponent(query)}`);
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "無法取得搜尋建議");
+    renderRelatedAiSearches(data.items, query);
+  } catch (error) {
+    container.textContent = error.message;
+  }
 }
 
 function renderExternalLinks(query) {
