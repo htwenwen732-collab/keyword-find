@@ -189,3 +189,142 @@ def test_search_service_returns_top_five_ai_suggestions() -> None:
 
     asyncio.run(run())
 
+
+def test_index_shows_top_five_ai_keywords_and_quick_links() -> None:
+    with TestClient(app) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        html = response.text
+        assert "AI關鍵字TOP5參考" in html
+        assert html.count('class="top-ai-chip"') == 5
+        for term in ("ANTHROPIC", "Gemini carbon", "Astra model", "Claude Code", "AI Agent"):
+            assert term in html
+        assert "https://www.google.com/search?q=ANTHROPIC" in html
+        assert "https://www.google.com/search?q=Gemini+carbon" in html
+        assert "https://www.google.com/search?q=Astra+model" in html
+
+
+def test_search_runs_related_suggestions_concurrently_with_providers(monkeypatch, tmp_path) -> None:
+    from app.models import ProviderOutcome
+    from app.providers import GoogleSearchProvider
+    from app.search_service import SearchService
+
+    events: list[str] = []
+
+    async def fake_related(self, query: str) -> list[dict[str, str]]:
+        events.append("related_start")
+        await asyncio.sleep(0.05)
+        events.append("related_end")
+        return [{"term": "AI Agent", "url": "https://www.google.com/search?q=AI+Agent"}]
+
+    async def fake_fetch(self, query: str, limit: int) -> ProviderOutcome:
+        events.append("provider_start")
+        await asyncio.sleep(0.05)
+        events.append("provider_end")
+        return ProviderOutcome(source="google", status="ok", items=[])
+
+    monkeypatch.setattr(SearchService, "fetch_related_ai_searches", fake_related)
+    monkeypatch.setattr(GoogleSearchProvider, "fetch", fake_fetch)
+
+    async def run() -> None:
+        service = SearchService(stats_path=tmp_path / "stats.json")
+        result = await service.search("AI", ["google"], 5)
+        await service.close()
+        assert result["related_ai_searches"] == [
+            {"term": "AI Agent", "url": "https://www.google.com/search?q=AI+Agent"}
+        ]
+        # Both tasks should start before either finishes
+        assert set(events[:2]) == {"related_start", "provider_start"}
+        assert result["top_ai_keywords"][0]["term"] == "AI"
+        assert result["top_ai_keywords"][0]["count"] == 1
+
+    asyncio.run(run())
+
+
+def test_keyword_stats_store_ranks_and_persists(tmp_path) -> None:
+    from app.search_service import KeywordStatsStore
+
+    stats_path = tmp_path / "keyword_stats.json"
+    store = KeywordStatsStore(stats_path)
+    assert [item["term"] for item in store.get_top(5)] == [
+        "ANTHROPIC",
+        "Gemini carbon",
+        "Astra model",
+        "Claude Code",
+        "AI Agent",
+    ]
+
+    store.record("astra model")
+    store.record("Astra model")
+    store.record("DeepSeek R2")
+    store.record("DeepSeek R2")
+    store.record("DeepSeek R2")
+    store.record("gemini carbon")
+    # Non-AI searches should be excluded from AI TOP 5 ranking
+    store.record("台北美食")
+    store.record("台北美食")
+    store.record("台北美食")
+    store.record("台北美食")
+    store.record("rainy weather")
+
+    # Reload from disk to confirm persistence
+    reloaded = KeywordStatsStore(stats_path)
+    top = reloaded.get_top(5)
+    assert len(top) == 5
+    assert top[0]["term"] == "DeepSeek R2"
+    assert top[0]["count"] == 3
+    assert top[1]["term"] == "Astra model"
+    assert top[1]["count"] == 2
+    assert top[2]["term"] == "Gemini carbon"
+    assert top[2]["count"] == 1
+    assert all(item["term"] not in {"台北美食", "rainy weather"} for item in top)
+
+
+def test_is_ai_related_keyword_filters_accurately() -> None:
+    from app.search_service import is_ai_related_keyword
+
+    for ai_term in (
+        "AI",
+        "ANTHROPIC",
+        "Gemini carbon",
+        "Astra model",
+        "Claude Code",
+        "AI Agent",
+        "人工智慧應用",
+        "LLM RAG",
+        "OpenAI Sora",
+        "vibe coding",
+    ):
+        assert is_ai_related_keyword(ai_term) is True
+
+    for non_ai_term in ("台北美食", "rainy weather", "email marketing", "ragtime", "baseball"):
+        assert is_ai_related_keyword(non_ai_term) is False
+
+
+def test_top_ai_keywords_api_and_hit_tracking(monkeypatch, tmp_path) -> None:
+    from app import main as app_main
+    from app.search_service import KeywordStatsStore
+
+    temp_store = KeywordStatsStore(tmp_path / "api_stats.json")
+    monkeypatch.setattr(app_main.search_service, "keyword_stats", temp_store)
+
+    with TestClient(app) as client:
+        client.post("/api/top-ai-keywords/hit?q=Astra%20model")
+        client.post("/api/top-ai-keywords/hit?q=Astra%20model")
+        client.post("/api/top-ai-keywords/hit?q=Gemini%20carbon")
+        client.post("/api/top-ai-keywords/hit?q=台北美食")
+
+        response = client.get("/api/top-ai-keywords")
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert len(items) == 5
+        assert items[0]["term"] == "Astra model"
+        assert items[0]["count"] == 2
+        assert items[1]["term"] == "Gemini carbon"
+        assert items[1]["count"] == 1
+        assert all(item["term"] != "台北美食" for item in items)
+
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "依站內 AI 搜尋熱度自動排序" in page.text
+

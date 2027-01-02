@@ -8,6 +8,77 @@ const resultsSection = document.querySelector("#results-section");
 const results = document.querySelector("#results");
 const externalSection = document.querySelector("#external-section");
 const relatedAiSection = document.querySelector("#related-ai-section");
+const topAiKeywords = document.querySelector("#top-ai-keywords");
+
+function syncActiveTopKeyword(value) {
+  if (!topAiKeywords) return;
+  const normalized = (value || "").trim().toLowerCase();
+  topAiKeywords.querySelectorAll(".top-ai-chip").forEach((chip) => {
+    const trigger = chip.querySelector(".top-ai-trigger");
+    const matches = trigger && trigger.dataset.keyword.trim().toLowerCase() === normalized;
+    chip.classList.toggle("is-active", Boolean(matches));
+  });
+}
+
+function renderTopAiKeywords(items) {
+  if (!topAiKeywords || !Array.isArray(items) || !items.length) return;
+  topAiKeywords.innerHTML = items.map((item, index) => {
+    const count = Number(item.count) || 0;
+    const countBadge = count > 0
+      ? `<span class="top-ai-count" title="站內搜尋次數">${count}</span>`
+      : "";
+    const term = escapeHtml(item.term);
+    const url = escapeHtml(item.url);
+    return `
+      <div class="top-ai-chip">
+        <button type="button" class="top-ai-trigger" data-keyword="${term}">
+          <span class="top-ai-rank">${index + 1}</span>
+          <span class="top-ai-term">${term}</span>
+          ${countBadge}
+        </button>
+        <a class="top-ai-ext" href="${url}" data-keyword="${term}" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 ${term}" title="直接 Google 搜尋">↗</a>
+      </div>
+    `;
+  }).join("");
+  syncActiveTopKeyword(queryInput.value);
+}
+
+async function recordExternalKeywordHit(keyword) {
+  if (!keyword) return;
+  try {
+    const response = await fetch(
+      `/api/top-ai-keywords/hit?q=${encodeURIComponent(keyword)}`,
+      { method: "POST", keepalive: true }
+    );
+    if (!response.ok) return;
+    const data = await response.json();
+    if (Array.isArray(data.items)) renderTopAiKeywords(data.items);
+  } catch {
+    // Ignore transient tracking failures
+  }
+}
+
+if (topAiKeywords) {
+  syncActiveTopKeyword(queryInput.value);
+  topAiKeywords.addEventListener("click", (event) => {
+    const extLink = event.target.closest(".top-ai-ext");
+    if (extLink) {
+      recordExternalKeywordHit(extLink.dataset.keyword || "");
+      return;
+    }
+    const trigger = event.target.closest(".top-ai-trigger");
+    if (!trigger) return;
+    const keyword = trigger.dataset.keyword || "";
+    queryInput.value = keyword;
+    updateClearButton();
+    syncActiveTopKeyword(keyword);
+    if (typeof form.requestSubmit === "function") {
+      form.requestSubmit();
+    } else {
+      form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    }
+  });
+}
 
 function updateClearButton() {
   if (clearButton) clearButton.disabled = !queryInput.value;
@@ -15,10 +86,14 @@ function updateClearButton() {
 
 if (clearButton) {
   updateClearButton();
-  queryInput.addEventListener("input", updateClearButton);
+  queryInput.addEventListener("input", () => {
+    updateClearButton();
+    syncActiveTopKeyword(queryInput.value);
+  });
   clearButton.addEventListener("click", () => {
     queryInput.value = "";
     updateClearButton();
+    syncActiveTopKeyword("");
     queryInput.focus();
   });
 }
@@ -87,6 +162,7 @@ function render(data, query, showExternalZh = true) {
   renderTrend(data.trend);
   renderSkills(data.skills);
   renderRelatedAiSearches(data.related_ai_searches, query);
+  renderTopAiKeywords(data.top_ai_keywords);
   renderResults(data.items);
   if (showExternalZh) renderExternalLinks(query);
 }
@@ -121,6 +197,7 @@ async function renderRelatedAiOnly(query) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "無法取得搜尋建議");
     renderRelatedAiSearches(data.items, query);
+    renderTopAiKeywords(data.top_ai_keywords);
   } catch (error) {
     container.textContent = error.message;
   }

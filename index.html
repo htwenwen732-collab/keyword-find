@@ -285,7 +285,44 @@
           <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
           <p class="subtitle">整合 Google 搜尋與 GitHub、Dev.to、Stack Overflow、維基百科（繁中），並分析內容熱度與技能需求。</p>
           <form id="search-form" class="search-panel">
-            <label for="query">關鍵字</label>
+            <label for="query">AI關鍵字TOP5參考 <span class="top-ai-hint">依 AI 搜尋熱度自動排序（本機紀錄）</span></label>
+            <div id="top-ai-keywords" class="top-ai-keywords" aria-label="AI關鍵字TOP5參考快速搜尋">
+              <div class="top-ai-chip">
+                <button type="button" class="top-ai-trigger" data-keyword="ANTHROPIC">
+                  <span class="top-ai-rank">1</span>
+                  <span class="top-ai-term">ANTHROPIC</span>
+                </button>
+                <a class="top-ai-ext" href="https://www.google.com/search?q=ANTHROPIC" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 ANTHROPIC" title="直接 Google 搜尋">↗</a>
+              </div>
+              <div class="top-ai-chip">
+                <button type="button" class="top-ai-trigger" data-keyword="Gemini carbon">
+                  <span class="top-ai-rank">2</span>
+                  <span class="top-ai-term">Gemini carbon</span>
+                </button>
+                <a class="top-ai-ext" href="https://www.google.com/search?q=Gemini+carbon" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 Gemini carbon" title="直接 Google 搜尋">↗</a>
+              </div>
+              <div class="top-ai-chip">
+                <button type="button" class="top-ai-trigger" data-keyword="Astra model">
+                  <span class="top-ai-rank">3</span>
+                  <span class="top-ai-term">Astra model</span>
+                </button>
+                <a class="top-ai-ext" href="https://www.google.com/search?q=Astra+model" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 Astra model" title="直接 Google 搜尋">↗</a>
+              </div>
+              <div class="top-ai-chip">
+                <button type="button" class="top-ai-trigger" data-keyword="Claude Code">
+                  <span class="top-ai-rank">4</span>
+                  <span class="top-ai-term">Claude Code</span>
+                </button>
+                <a class="top-ai-ext" href="https://www.google.com/search?q=Claude+Code" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 Claude Code" title="直接 Google 搜尋">↗</a>
+              </div>
+              <div class="top-ai-chip">
+                <button type="button" class="top-ai-trigger" data-keyword="AI Agent">
+                  <span class="top-ai-rank">5</span>
+                  <span class="top-ai-term">AI Agent</span>
+                </button>
+                <a class="top-ai-ext" href="https://www.google.com/search?q=AI+Agent" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 AI Agent" title="直接 Google 搜尋">↗</a>
+              </div>
+            </div>
             <div class="search-row">
               <input id="query" value="AI" placeholder="輸入關鍵字，例如 AI" minlength="2" maxlength="100" required>
               <button id="clear-query" class="clear-btn" type="button" aria-label="清除關鍵字">清除</button>
@@ -367,6 +404,156 @@
     const resultsSection = document.querySelector("#results-section");
     const results = document.querySelector("#results");
     const externalSection = document.querySelector("#external-section");
+    const topAiKeywords = document.querySelector("#top-ai-keywords");
+    const DEFAULT_TOP_AI_KEYWORDS = [
+      "ANTHROPIC",
+      "Gemini carbon",
+      "Astra model",
+      "Claude Code",
+      "AI Agent"
+    ];
+    const TOP_AI_STORAGE_KEY = "keywordfind_top_ai_stats_v1";
+    const AI_SHORT_TOKEN_RE = /(?<![a-z0-9])(ai|ml|dl|llm|llms|rag|gpt|mcp|agi|vlm|nlp|ocr|cuda|veo)(?![a-z0-9])/i;
+    const AI_SUBSTRINGS = [
+      "人工智慧", "生成式", "機器學習", "深度學習", "神經網路", "語言模型", "大模型",
+      "智慧代理", "向量資料庫", "提示詞", "anthropic", "openai", "claude", "gemini",
+      "astra", "carbon", "chatgpt", "deepseek", "llama", "mistral", "qwen", "grok",
+      "perplexity", "copilot", "cursor", "antigravity", "sora", "midjourney",
+      "stable diffusion", "diffusion", "hugging face", "huggingface", "langchain",
+      "langgraph", "tensorflow", "pytorch", "transformer", "agent", "agentic",
+      "chatbot", "prompt", "machine learning", "deep learning", "neural",
+      "foundation model", "vibe coding", "ollama", "codex", "windsurf", "devin",
+      "notebooklm", "imagen", "fable", "opus", "sonnet"
+    ];
+
+    function isAiRelatedKeyword(term) {
+      const cleaned = String(term || "").trim().replace(/\s+/g, " ");
+      if (!cleaned) return false;
+      const lowered = cleaned.toLowerCase();
+      if (DEFAULT_TOP_AI_KEYWORDS.some((seed) => seed.toLowerCase() === lowered)) return true;
+      if (AI_SHORT_TOKEN_RE.test(cleaned)) return true;
+      return AI_SUBSTRINGS.some((token) => lowered.includes(token));
+    }
+
+    function loadTopAiStats() {
+      try {
+        const raw = window.localStorage.getItem(TOP_AI_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveTopAiStats(stats) {
+      try {
+        window.localStorage.setItem(TOP_AI_STORAGE_KEY, JSON.stringify(stats));
+      } catch {
+        // Ignore storage errors (e.g., private browsing)
+      }
+    }
+
+    function getRankedTopAiKeywords() {
+      const stats = loadTopAiStats();
+      const seedDisplay = new Map(DEFAULT_TOP_AI_KEYWORDS.map((term) => [term.toLowerCase(), term]));
+      const seedRank = new Map(DEFAULT_TOP_AI_KEYWORDS.map((term, idx) => [term.toLowerCase(), idx]));
+      const candidates = new Map();
+
+      Object.entries(stats).forEach(([key, entry]) => {
+        if (!entry || typeof entry !== "object") return;
+        const count = Number(entry.count) || 0;
+        const display = seedDisplay.get(key) || String(entry.display || "").trim();
+        if (!display || count <= 0 || !isAiRelatedKeyword(display)) return;
+        candidates.set(key, {
+          term: display,
+          count,
+          lastSearched: Number(entry.lastSearched) || 0,
+          rank: seedRank.has(key) ? seedRank.get(key) : DEFAULT_TOP_AI_KEYWORDS.length + 1
+        });
+      });
+
+      DEFAULT_TOP_AI_KEYWORDS.forEach((term, idx) => {
+        const key = term.toLowerCase();
+        if (!candidates.has(key)) {
+          candidates.set(key, { term, count: 0, lastSearched: 0, rank: idx });
+        }
+      });
+
+      return [...candidates.values()]
+        .sort((a, b) => (b.count - a.count) || (b.lastSearched - a.lastSearched) || (a.rank - b.rank))
+        .slice(0, 5);
+    }
+
+    function renderTopAiKeywords() {
+      if (!topAiKeywords) return;
+      const items = getRankedTopAiKeywords();
+      topAiKeywords.innerHTML = items.map((item, idx) => {
+        const term = escapeHtml(item.term);
+        const url = `https://www.google.com/search?q=${encodeURIComponent(item.term)}`;
+        const countBadge = item.count > 0
+          ? `<span class="top-ai-count" title="本機搜尋次數">${item.count}</span>`
+          : "";
+        return `
+          <div class="top-ai-chip">
+            <button type="button" class="top-ai-trigger" data-keyword="${term}">
+              <span class="top-ai-rank">${idx + 1}</span>
+              <span class="top-ai-term">${term}</span>
+              ${countBadge}
+            </button>
+            <a class="top-ai-ext" href="${url}" data-keyword="${term}" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 ${term}" title="直接 Google 搜尋">↗</a>
+          </div>
+        `;
+      }).join("");
+      syncActiveTopKeyword(queryInput.value);
+    }
+
+    function recordTopAiKeyword(rawTerm) {
+      const cleaned = String(rawTerm || "").trim().replace(/\s+/g, " ");
+      if (cleaned.length < 2 || cleaned.length > 100 || !isAiRelatedKeyword(cleaned)) return;
+      const stats = loadTopAiStats();
+      const key = cleaned.toLowerCase();
+      const seedDisplay = DEFAULT_TOP_AI_KEYWORDS.find((term) => term.toLowerCase() === key);
+      const prev = stats[key] && typeof stats[key] === "object" ? stats[key] : null;
+      stats[key] = {
+        display: seedDisplay || (prev ? prev.display : cleaned),
+        count: (prev ? Number(prev.count) || 0 : 0) + 1,
+        lastSearched: Date.now()
+      };
+      saveTopAiStats(stats);
+      renderTopAiKeywords();
+    }
+
+    function syncActiveTopKeyword(value) {
+      if (!topAiKeywords) return;
+      const normalized = (value || "").trim().toLowerCase();
+      topAiKeywords.querySelectorAll(".top-ai-chip").forEach((chip) => {
+        const trigger = chip.querySelector(".top-ai-trigger");
+        const matches = trigger && trigger.dataset.keyword.trim().toLowerCase() === normalized;
+        chip.classList.toggle("is-active", Boolean(matches));
+      });
+    }
+
+    if (topAiKeywords) {
+      renderTopAiKeywords();
+      topAiKeywords.addEventListener("click", (event) => {
+        const extLink = event.target.closest(".top-ai-ext");
+        if (extLink) {
+          recordTopAiKeyword(extLink.dataset.keyword || "");
+          return;
+        }
+        const trigger = event.target.closest(".top-ai-trigger");
+        if (!trigger) return;
+        const keyword = trigger.dataset.keyword || "";
+        queryInput.value = keyword;
+        updateClearButton();
+        syncActiveTopKeyword(keyword);
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
+      });
+    }
 
     function updateClearButton() {
       if (clearButton) clearButton.disabled = !queryInput.value;
@@ -374,10 +561,14 @@
 
     if (clearButton) {
       updateClearButton();
-      queryInput.addEventListener("input", updateClearButton);
+      queryInput.addEventListener("input", () => {
+        updateClearButton();
+        syncActiveTopKeyword(queryInput.value);
+      });
       clearButton.addEventListener("click", () => {
         queryInput.value = "";
         updateClearButton();
+        syncActiveTopKeyword("");
         queryInput.focus();
       });
     }
@@ -391,6 +582,7 @@
       const apiSources = selected.filter((source) => source !== "external_zh");
 
       if (!query) return;
+      recordTopAiKeyword(query);
 
       showStatus("正在搜尋各來源…");
       summary.hidden = true;

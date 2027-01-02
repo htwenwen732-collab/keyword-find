@@ -152,6 +152,7 @@ async def index(request: Request) -> Response:
         {
             "auth_enabled": config.enabled,
             "current_user": user,
+            "top_ai_keywords": search_service.get_top_ai_keywords(),
             "sources": [
                 {"key": key, "label": provider.label}
                 for key, provider in PROVIDER_CLASSES.items()
@@ -170,6 +171,22 @@ async def sources() -> dict[str, list[dict[str, str]]]:
     }
 
 
+@app.get("/api/top-ai-keywords", dependencies=[Depends(require_api_auth)])
+async def top_ai_keywords() -> dict[str, object]:
+    return {"items": search_service.get_top_ai_keywords()}
+
+
+@app.post("/api/top-ai-keywords/hit", dependencies=[Depends(require_api_auth)])
+async def top_ai_keyword_hit(
+    q: str = Query(min_length=2, max_length=100),
+) -> dict[str, object]:
+    query = q.strip()
+    if not query:
+        raise HTTPException(status_code=422, detail="關鍵字不可為空")
+    items = search_service.record_keyword_hit(query)
+    return {"query": query, "items": items}
+
+
 @app.get("/api/related-ai-searches", dependencies=[Depends(require_api_auth)])
 async def related_ai_searches(
     q: str = Query(min_length=2, max_length=100),
@@ -177,8 +194,9 @@ async def related_ai_searches(
     query = q.strip()
     if not query:
         raise HTTPException(status_code=422, detail="關鍵字不可為空")
+    top_items = search_service.record_keyword_hit(query)
     items = await search_service.fetch_related_ai_searches(query)
-    return {"query": query, "items": items}
+    return {"query": query, "items": items, "top_ai_keywords": top_items}
 
 
 @app.get("/api/search", dependencies=[Depends(require_api_auth)])
