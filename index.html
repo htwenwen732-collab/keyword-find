@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="page-locked">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -257,6 +257,48 @@
       font-size: .88rem;
     }
     [hidden] { display: none !important; }
+    html.page-locked body > :not(#access-gate) { display: none !important; }
+    #access-gate {
+      position: fixed;
+      z-index: 10000;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: linear-gradient(135deg, #275d1e, #529c2c);
+    }
+    #access-gate[hidden] { display: none !important; }
+    .access-card {
+      width: min(420px, 100%);
+      padding: 30px;
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      background: var(--card);
+      box-shadow: 8px 8px 0 var(--lime);
+    }
+    .access-card h1 { margin: 8px 0; color: var(--deep-ink); font-size: 1.8rem; }
+    .access-card p { color: var(--muted); line-height: 1.6; }
+    .access-card label { display: block; margin: 18px 0 6px; font-weight: 800; }
+    .access-card input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid var(--line);
+      border-radius: 10px;
+      font: inherit;
+    }
+    .access-card button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      background: var(--yellow);
+      color: var(--deep-ink);
+      font: inherit;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    #access-error { min-height: 1.5em; margin: 10px 0 0; color: var(--danger); font-weight: 700; }
     @media (max-width: 760px) {
       .hero { padding-top: 44px; }
       .hero-layout { grid-template-columns: 1fr; }
@@ -277,6 +319,17 @@
   <link rel="stylesheet" href="app/static/app.css">
 </head>
 <body>
+  <section id="access-gate" aria-labelledby="access-title">
+    <form id="access-form" class="access-card">
+      <p class="eyebrow">KEYWORD FIND</p>
+      <h1 id="access-title">輸入密碼以繼續</h1>
+      <p>請輸入網站管理者提供的存取密碼。</p>
+      <label for="access-password">密碼</label>
+      <input id="access-password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit">解鎖網站</button>
+      <p id="access-error" role="alert" aria-live="polite"></p>
+    </form>
+  </section>
   <header class="hero">
     <div class="container">
       <div class="hero-layout">
@@ -385,6 +438,63 @@
   </footer>
 
   <script>
+    const PAGES_PASSWORD_HASH = "__PAGES_PASSWORD_HASH__";
+    const accessForm = document.querySelector("#access-form");
+    const accessPassword = document.querySelector("#access-password");
+    const accessError = document.querySelector("#access-error");
+    const accessGate = document.querySelector("#access-gate");
+
+    if (sessionStorage.getItem("kf_pages_unlocked") === "1") {
+      document.documentElement.classList.remove("page-locked");
+      accessGate.hidden = true;
+    }
+
+    function decodeBase64Url(value) {
+      const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+      return Uint8Array.from(atob(normalized + "=".repeat((4 - normalized.length % 4) % 4)), (char) => char.charCodeAt(0));
+    }
+
+    function sameBytes(left, right) {
+      if (left.length !== right.length) return false;
+      let difference = 0;
+      for (let index = 0; index < left.length; index += 1) difference |= left[index] ^ right[index];
+      return difference === 0;
+    }
+
+    async function verifyPagesPassword(password) {
+      const [scheme, roundsText, saltText, expectedText] = PAGES_PASSWORD_HASH.split("$");
+      const rounds = Number(roundsText);
+      if (scheme !== "pbkdf2_sha256" || !Number.isInteger(rounds) || rounds < 100000 || !saltText || !expectedText) {
+        throw new Error("網站尚未設定存取密碼，請聯絡管理者。");
+      }
+      const key = await crypto.subtle.importKey(
+        "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]
+      );
+      const derived = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", hash: "SHA-256", salt: decodeBase64Url(saltText), iterations: rounds },
+        key,
+        256
+      );
+      return sameBytes(new Uint8Array(derived), decodeBase64Url(expectedText));
+    }
+
+    accessForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      accessError.textContent = "正在驗證…";
+      try {
+        if (await verifyPagesPassword(accessPassword.value)) {
+          sessionStorage.setItem("kf_pages_unlocked", "1");
+          document.documentElement.classList.remove("page-locked");
+          accessGate.hidden = true;
+        } else {
+          accessError.textContent = "密碼不正確，請再試一次。";
+          accessPassword.select();
+        }
+      } catch (error) {
+        accessError.textContent = error.message || "無法驗證密碼，請稍後再試。";
+      }
+    });
+
     const SKILLS = [
       "Python", "JavaScript", "TypeScript", "Java", "C#", "C++", "Go", "Rust",
       "PHP", "Ruby", "Swift", "Kotlin", "React", "Next.js", "Vue", "Angular",
