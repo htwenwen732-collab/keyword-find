@@ -27,6 +27,9 @@ TOP_AI_KEYWORDS: tuple[str, ...] = (
 
 DEFAULT_STATS_PATH = Path(__file__).resolve().parent.parent / "data" / "keyword_stats.json"
 MAX_TRACKED_KEYWORDS = 200
+WEB_POPULARITY_TTL_SECONDS = 600.0
+WEB_POPULARITY_WINDOW_SECONDS = 30 * 86400
+HN_ALGOLIA_SEARCH_URL = "https://hn.algolia.com/api/v1/search"
 _WHITESPACE_RE = re.compile(r"\s+")
 _SEED_KEYS = {term.casefold() for term in TOP_AI_KEYWORDS}
 _AI_SHORT_TOKEN_RE = re.compile(
@@ -206,33 +209,85 @@ class KeywordStatsStore:
             self._prune_locked()
             self._save_locked()
 
-    def get_top(self, limit: int = 5) -> list[dict[str, str | int]]:
+    def get_candidate_keywords(self, max_candidates: int = 12) -> list[dict[str, object]]:
         with self._lock:
-            candidates: dict[str, tuple[int, float, int, str]] = {}
+            candidates: dict[str, dict[str, object]] = {}
             for key, entry in self._entries.items():
-                candidates[key] = (
-                    int(entry["count"]),
-                    float(entry["last_searched"]),
-                    self._seed_rank.get(key, len(TOP_AI_KEYWORDS) + 1),
-                    str(entry["display"]),
-                )
+                candidates[key] = {
+                    "key": key,
+                    "term": str(entry["display"]),
+                    "count": int(entry["count"]),
+                    "last_searched": float(entry["last_searched"]),
+                    "seed_rank": self._seed_rank.get(key, len(TOP_AI_KEYWORDS) + 1),
+                }
             for term in TOP_AI_KEYWORDS:
                 key = term.casefold()
                 if key not in candidates:
-                    candidates[key] = (0, 0.0, self._seed_rank[key], term)
+                    candidates[key] = {
+                        "key": key,
+                        "term": term,
+                        "count": 0,
+                        "last_searched": 0.0,
+                        "seed_rank": self._seed_rank[key],
+                    }
 
-        ranked = sorted(
+        ordered = sorted(
             candidates.values(),
-            key=lambda item: (-item[0], -item[1], item[2]),
-        )[:limit]
-        return [
-            {
-                "term": display,
-                "url": f"https://www.google.com/search?q={quote_plus(display)}",
-                "count": count,
+            key=lambda item: (
+                int(item["seed_rank"]) >= len(TOP_AI_KEYWORDS),
+                -int(item["count"]),
+                -float(item["last_searched"]),
+                int(item["seed_rank"]),
+            ),
+        )
+        return ordered[:max_candidates]
+
+    def get_top(
+        self,
+        limit: int = 5,
+        web_scores: dict[str, int] | None = None,
+    ) -> list[dict[str, str | int]]:
+        scores = web_scores or {}
+        candidates = self.get_candidate_keywords(max_candidates=max(limit, 12))
+        has_web = any(str(item["key"]) in scores for item in candidates)
+
+        if has_web:
+            ranked = sorted(
+                candidates,
+                key=lambda item: (
+                    -scores.get(str(item["key"]), -1),
+                    -int(item["count"]),
+                    -float(item["last_searched"]),
+                    int(item["seed_rank"]),
+                ),
+            )[:limit]
+        else:
+            ranked = sorted(
+                candidates,
+                key=lambda item: (
+                    -int(item["count"]),
+                    -float(item["last_searched"]),
+                    int(item["seed_rank"]),
+                ),
+            )[:limit]
+
+        results: list[dict[str, str | int]] = []
+        for item in ranked:
+            term = str(item["term"])
+            key = str(item["key"])
+            web_score = scores.get(key)
+            entry: dict[str, str | int] = {
+                "term": term,
+                "url": f"https://www.google.com/search?q={quote_plus(term)}",
+                "count": int(item["count"]),
             }
-            for count, _, _, display in ranked
-        ]
+            if web_score is not None:
+                entry["web_score"] = web_score
+                entry["score_source"] = "hn_30d"
+            else:
+                entry["score_source"] = "local"
+            results.append(entry)
+        return results
 
 
 def get_top_ai_keywords() -> list[dict[str, str | int]]:
@@ -254,13 +309,74 @@ class SearchService:
             headers={"User-Agent": "KeywordFind/1.0 (research prototype)"},
         )
         self.keyword_stats = KeywordStatsStore(stats_path)
+        self._web_score_cache: dict[str, tuple[int, float]] = {}
+
+    def _fresh_web_scores(self, now: float | None = None) -> dict[str, int]:
+        ts = time.time() if now is None else now
+        return {
+            key: score
+            for key, (score, fetched_at) in self._web_score_cache.items()
+            if ts - fetched_at < WEB_POPULARITY_TTL_SECONDS
+        }
 
     def get_top_ai_keywords(self, limit: int = 5) -> list[dict[str, str | int]]:
-        return self.keyword_stats.get_top(limit=limit)
+        return self.keyword_stats.get_top(limit=limit, web_scores=self._fresh_web_scores())
 
     def record_keyword_hit(self, term: str) -> list[dict[str, str | int]]:
         self.keyword_stats.record(term)
-        return self.keyword_stats.get_top(limit=5)
+        return self.get_top_ai_keywords(limit=5)
+
+    async def _fetch_hn_web_score(self, term: str, cutoff_ts: int) -> int | None:
+        if self.client.is_closed:
+            return None
+        try:
+            response = await self.client.get(
+                HN_ALGOLIA_SEARCH_URL,
+                params={
+                    "query": term,
+                    "tags": "story",
+                    "numericFilters": f"created_at_i>{cutoff_ts}",
+                    "hitsPerPage": 0,
+                },
+                timeout=httpx.Timeout(4.0),
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError):
+            return None
+        nb_hits = payload.get("nbHits") if isinstance(payload, dict) else None
+        if isinstance(nb_hits, int) and nb_hits >= 0:
+            return nb_hits
+        return None
+
+    async def get_top_ai_keywords_live(
+        self,
+        limit: int = 5,
+        force_refresh: bool = False,
+    ) -> list[dict[str, str | int]]:
+        candidates = self.keyword_stats.get_candidate_keywords(max_candidates=12)
+        now = time.time()
+        fresh = {} if force_refresh else self._fresh_web_scores(now)
+        missing = [item for item in candidates if str(item["key"]) not in fresh]
+
+        if missing:
+            cutoff_ts = int(now) - WEB_POPULARITY_WINDOW_SECONDS
+            fetched_scores = await asyncio.gather(
+                *(self._fetch_hn_web_score(str(item["term"]), cutoff_ts) for item in missing)
+            )
+            for item, score in zip(missing, fetched_scores):
+                if score is not None:
+                    key = str(item["key"])
+                    self._web_score_cache[key] = (score, now)
+                    fresh[key] = score
+
+        # Keep stale cached values for any keyword whose refresh failed temporarily
+        for item in candidates:
+            key = str(item["key"])
+            if key not in fresh and key in self._web_score_cache:
+                fresh[key] = self._web_score_cache[key][0]
+
+        return self.keyword_stats.get_top(limit=limit, web_scores=fresh)
 
     async def close(self) -> None:
         await self.client.aclose()
@@ -277,12 +393,13 @@ class SearchService:
 
         self.keyword_stats.record(query)
         related_task = self.fetch_related_ai_searches(query)
+        top_task = self.get_top_ai_keywords_live(limit=5)
         provider_tasks = [
             PROVIDER_CLASSES[source](self.client).fetch(query, limit_per_source)
             for source in selected
         ]
-        related_searches, *outcomes = await asyncio.gather(
-            related_task, *provider_tasks
+        related_searches, top_ai_keywords, *outcomes = await asyncio.gather(
+            related_task, top_task, *provider_tasks
         )
 
         items: list[SearchResult] = []
@@ -312,7 +429,7 @@ class SearchService:
             "trend": analyze_trend(items),
             "skills": analyze_skills(items),
             "related_ai_searches": related_searches,
-            "top_ai_keywords": self.keyword_stats.get_top(limit=5),
+            "top_ai_keywords": top_ai_keywords,
             "summary": {
                 "total": len(items),
                 "sources_ok": sum(s["status"] == "ok" for s in statuses),

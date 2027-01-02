@@ -23,14 +23,14 @@
           <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
           <p class="subtitle">彙整影音、技術社群、專業媒體與職缺，並分析內容熱度與技能需求。</p>
           <form id="search-form" class="search-panel">
-            <label for="query">AI關鍵字TOP5參考 <span class="top-ai-hint">依站內 AI 搜尋熱度自動排序</span></label>
+            <label for="query">AI關鍵字TOP5參考 <span class="top-ai-hint">依近 30 天網路討論熱度自動排序（HN 公開數據）</span></label>
             <div id="top-ai-keywords" class="top-ai-keywords" aria-label="AI關鍵字TOP5參考快速搜尋">
               {% for kw in top_ai_keywords %}
               <div class="top-ai-chip">
                 <button type="button" class="top-ai-trigger" data-keyword="{{ kw.term }}">
                   <span class="top-ai-rank">{{ loop.index }}</span>
                   <span class="top-ai-term">{{ kw.term }}</span>
-                  {% if kw.count > 0 %}<span class="top-ai-count" title="站內搜尋次數">{{ kw.count }}</span>{% endif %}
+                  {% if kw.web_score is defined %}<span class="top-ai-count" title="近 30 天 HN 討論數：{{ kw.web_score }}">{{ kw.web_score }}</span>{% elif kw.count > 0 %}<span class="top-ai-count" title="站內搜尋次數">{{ kw.count }}</span>{% endif %}
                 </button>
                 <a class="top-ai-ext" href="{{ kw.url }}" data-keyword="{{ kw.term }}" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 {{ kw.term }}" title="直接 Google 搜尋">↗</a>
               </div>

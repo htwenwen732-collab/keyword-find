@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://zh.wikipedia.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://dev.to https://api.stackexchange.com https://zh.wikipedia.org https://hn.algolia.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="一次搜尋 Google 搜尋、GitHub、Dev.to、Stack Overflow 與維基百科（繁中），分析關鍵字熱度與技能需求。">
   <title>KeywordFind — 多來源關鍵字情報</title>
@@ -285,7 +285,7 @@
           <h1>一次搜尋，掌握關鍵字的完整樣貌</h1>
           <p class="subtitle">整合 Google 搜尋與 GitHub、Dev.to、Stack Overflow、維基百科（繁中），並分析內容熱度與技能需求。</p>
           <form id="search-form" class="search-panel">
-            <label for="query">AI關鍵字TOP5參考 <span class="top-ai-hint">依 AI 搜尋熱度自動排序（本機紀錄）</span></label>
+            <label for="query">AI關鍵字TOP5參考 <span class="top-ai-hint">依近 30 天網路討論熱度自動排序（HN 公開數據）</span></label>
             <div id="top-ai-keywords" class="top-ai-keywords" aria-label="AI關鍵字TOP5參考快速搜尋">
               <div class="top-ai-chip">
                 <button type="button" class="top-ai-trigger" data-keyword="ANTHROPIC">
@@ -413,6 +413,9 @@
       "AI Agent"
     ];
     const TOP_AI_STORAGE_KEY = "keywordfind_top_ai_stats_v1";
+    const TOP_AI_WEB_CACHE_KEY = "keywordfind_top_ai_web_cache_v1";
+    const WEB_POPULARITY_TTL_MS = 10 * 60 * 1000;
+    const WEB_POPULARITY_WINDOW_SECONDS = 30 * 86400;
     const AI_SHORT_TOKEN_RE = /(?<![a-z0-9])(ai|ml|dl|llm|llms|rag|gpt|mcp|agi|vlm|nlp|ocr|cuda|veo)(?![a-z0-9])/i;
     const AI_SUBSTRINGS = [
       "人工智慧", "生成式", "機器學習", "深度學習", "神經網路", "語言模型", "大模型",
@@ -453,7 +456,31 @@
       }
     }
 
-    function getRankedTopAiKeywords() {
+    function loadWebScoreCache() {
+      try {
+        const raw = window.localStorage.getItem(TOP_AI_WEB_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveWebScoreCache(cache) {
+      try {
+        window.localStorage.setItem(TOP_AI_WEB_CACHE_KEY, JSON.stringify(cache));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function formatHeatScore(value) {
+      const num = Number(value) || 0;
+      if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 0 : 1)}k`;
+      return String(num);
+    }
+
+    function getCandidateTopAiKeywords() {
       const stats = loadTopAiStats();
       const seedDisplay = new Map(DEFAULT_TOP_AI_KEYWORDS.map((term) => [term.toLowerCase(), term]));
       const seedRank = new Map(DEFAULT_TOP_AI_KEYWORDS.map((term, idx) => [term.toLowerCase(), idx]));
@@ -465,6 +492,7 @@
         const display = seedDisplay.get(key) || String(entry.display || "").trim();
         if (!display || count <= 0 || !isAiRelatedKeyword(display)) return;
         candidates.set(key, {
+          key,
           term: display,
           count,
           lastSearched: Number(entry.lastSearched) || 0,
@@ -475,13 +503,38 @@
       DEFAULT_TOP_AI_KEYWORDS.forEach((term, idx) => {
         const key = term.toLowerCase();
         if (!candidates.has(key)) {
-          candidates.set(key, { term, count: 0, lastSearched: 0, rank: idx });
+          candidates.set(key, { key, term, count: 0, lastSearched: 0, rank: idx });
         }
       });
 
       return [...candidates.values()]
-        .sort((a, b) => (b.count - a.count) || (b.lastSearched - a.lastSearched) || (a.rank - b.rank))
-        .slice(0, 5);
+        .sort((a, b) => {
+          const aIsSeed = a.rank < DEFAULT_TOP_AI_KEYWORDS.length;
+          const bIsSeed = b.rank < DEFAULT_TOP_AI_KEYWORDS.length;
+          if (aIsSeed !== bIsSeed) return aIsSeed ? -1 : 1;
+          return (b.count - a.count) || (b.lastSearched - a.lastSearched) || (a.rank - b.rank);
+        })
+        .slice(0, 12);
+    }
+
+    function getRankedTopAiKeywords() {
+      const cache = loadWebScoreCache();
+      const candidates = getCandidateTopAiKeywords().map((item) => {
+        const cached = cache[item.key];
+        const webScore = cached && typeof cached.score === "number" ? cached.score : null;
+        return { ...item, webScore };
+      });
+      const hasWebScores = candidates.some((item) => item.webScore !== null);
+
+      candidates.sort((a, b) => {
+        if (hasWebScores) {
+          const scoreA = a.webScore !== null ? a.webScore : -1;
+          const scoreB = b.webScore !== null ? b.webScore : -1;
+          if (scoreB !== scoreA) return scoreB - scoreA;
+        }
+        return (b.count - a.count) || (b.lastSearched - a.lastSearched) || (a.rank - b.rank);
+      });
+      return candidates.slice(0, 5);
     }
 
     function renderTopAiKeywords() {
@@ -490,21 +543,68 @@
       topAiKeywords.innerHTML = items.map((item, idx) => {
         const term = escapeHtml(item.term);
         const url = `https://www.google.com/search?q=${encodeURIComponent(item.term)}`;
-        const countBadge = item.count > 0
-          ? `<span class="top-ai-count" title="本機搜尋次數">${item.count}</span>`
-          : "";
+        let badge = "";
+        if (item.webScore !== null) {
+          const tip = item.count > 0
+            ? `近 30 天 HN 討論數：${item.webScore}（本機搜尋：${item.count}）`
+            : `近 30 天 HN 討論數：${item.webScore}`;
+          badge = `<span class="top-ai-count" title="${tip}">${formatHeatScore(item.webScore)}</span>`;
+        } else if (item.count > 0) {
+          badge = `<span class="top-ai-count" title="本機搜尋次數">${item.count}</span>`;
+        }
         return `
           <div class="top-ai-chip">
             <button type="button" class="top-ai-trigger" data-keyword="${term}">
               <span class="top-ai-rank">${idx + 1}</span>
               <span class="top-ai-term">${term}</span>
-              ${countBadge}
+              ${badge}
             </button>
             <a class="top-ai-ext" href="${url}" data-keyword="${term}" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 ${term}" title="直接 Google 搜尋">↗</a>
           </div>
         `;
       }).join("");
       syncActiveTopKeyword(queryInput.value);
+    }
+
+    async function fetchHnWebScore(term, cutoffTs) {
+      const url = new URL("https://hn.algolia.com/api/v1/search");
+      url.searchParams.set("query", term);
+      url.searchParams.set("tags", "story");
+      url.searchParams.set("numericFilters", `created_at_i>${cutoffTs}`);
+      url.searchParams.set("hitsPerPage", "0");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HN HTTP ${response.status}`);
+      const data = await response.json();
+      if (typeof data.nbHits !== "number" || data.nbHits < 0) return null;
+      return data.nbHits;
+    }
+
+    async function refreshTopAiWebScores(force = false) {
+      const candidates = getCandidateTopAiKeywords();
+      const cache = loadWebScoreCache();
+      const now = Date.now();
+      const missing = candidates.filter((item) => {
+        if (force) return true;
+        const entry = cache[item.key];
+        return !entry || typeof entry.score !== "number" || (now - (Number(entry.fetchedAt) || 0)) >= WEB_POPULARITY_TTL_MS;
+      });
+      if (!missing.length) return;
+
+      const cutoffTs = Math.floor(now / 1000) - WEB_POPULARITY_WINDOW_SECONDS;
+      const settled = await Promise.allSettled(
+        missing.map((item) => fetchHnWebScore(item.term, cutoffTs))
+      );
+      let updated = false;
+      settled.forEach((result, idx) => {
+        if (result.status === "fulfilled" && result.value !== null) {
+          cache[missing[idx].key] = { score: result.value, fetchedAt: now };
+          updated = true;
+        }
+      });
+      if (updated) {
+        saveWebScoreCache(cache);
+        renderTopAiKeywords();
+      }
     }
 
     function recordTopAiKeyword(rawTerm) {
@@ -521,6 +621,7 @@
       };
       saveTopAiStats(stats);
       renderTopAiKeywords();
+      refreshTopAiWebScores(false);
     }
 
     function syncActiveTopKeyword(value) {
@@ -535,6 +636,7 @@
 
     if (topAiKeywords) {
       renderTopAiKeywords();
+      refreshTopAiWebScores(false);
       topAiKeywords.addEventListener("click", (event) => {
         const extLink = event.target.closest(".top-ai-ext");
         if (extLink) {

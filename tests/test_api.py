@@ -307,6 +307,11 @@ def test_top_ai_keywords_api_and_hit_tracking(monkeypatch, tmp_path) -> None:
 
     temp_store = KeywordStatsStore(tmp_path / "api_stats.json")
     monkeypatch.setattr(app_main.search_service, "keyword_stats", temp_store)
+    monkeypatch.setattr(app_main.search_service, "_web_score_cache", {})
+    mock_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda req: httpx.Response(503))
+    )
+    monkeypatch.setattr(app_main.search_service, "client", mock_client)
 
     with TestClient(app) as client:
         client.post("/api/top-ai-keywords/hit?q=Astra%20model")
@@ -326,5 +331,72 @@ def test_top_ai_keywords_api_and_hit_tracking(monkeypatch, tmp_path) -> None:
 
         page = client.get("/")
         assert page.status_code == 200
-        assert "依站內 AI 搜尋熱度自動排序" in page.text
+        assert "依近 30 天網路討論熱度自動排序（HN 公開數據）" in page.text
+
+
+def test_top_ai_keywords_rank_by_hn_web_popularity(tmp_path) -> None:
+    scores = {
+        "ANTHROPIC": 611,
+        "Gemini carbon": 7,
+        "Astra model": 46,
+        "Claude Code": 482,
+        "AI Agent": 1145,
+        "OpenAI": 595,
+    }
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "hn.algolia.com"
+        query = request.url.params.get("query", "")
+        calls.append(query)
+        return httpx.Response(200, json={"nbHits": scores.get(query, 0)})
+
+    async def run() -> None:
+        from app.search_service import SearchService
+
+        service = SearchService(stats_path=tmp_path / "web_stats.json")
+        await service.client.aclose()
+        service.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        service.keyword_stats.record("OpenAI")
+
+        ranked = await service.get_top_ai_keywords_live(limit=5)
+        assert [item["term"] for item in ranked] == [
+            "AI Agent",
+            "ANTHROPIC",
+            "OpenAI",
+            "Claude Code",
+            "Astra model",
+        ]
+        assert ranked[0]["web_score"] == 1145
+        assert ranked[0]["score_source"] == "hn_30d"
+
+        # Second call should use cache without re-fetching HN
+        count_after_first = len(calls)
+        ranked_cached = await service.get_top_ai_keywords_live(limit=5)
+        assert len(calls) == count_after_first
+        assert ranked_cached == ranked
+        await service.close()
+
+    asyncio.run(run())
+
+
+def test_top_ai_keywords_falls_back_when_hn_fails(tmp_path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503)
+
+    async def run() -> None:
+        from app.search_service import SearchService
+
+        service = SearchService(stats_path=tmp_path / "fallback_stats.json")
+        await service.client.aclose()
+        service.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        service.keyword_stats.record("Astra model")
+
+        ranked = await service.get_top_ai_keywords_live(limit=5)
+        assert ranked[0]["term"] == "Astra model"
+        assert ranked[0]["count"] == 1
+        assert ranked[0]["score_source"] == "local"
+        await service.close()
+
+    asyncio.run(run())
 

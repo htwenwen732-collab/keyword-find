@@ -20,13 +20,26 @@ function syncActiveTopKeyword(value) {
   });
 }
 
+function formatHeatScore(value) {
+  const num = Number(value) || 0;
+  if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 0 : 1)}k`;
+  return String(num);
+}
+
 function renderTopAiKeywords(items) {
   if (!topAiKeywords || !Array.isArray(items) || !items.length) return;
   topAiKeywords.innerHTML = items.map((item, index) => {
     const count = Number(item.count) || 0;
-    const countBadge = count > 0
-      ? `<span class="top-ai-count" title="站內搜尋次數">${count}</span>`
-      : "";
+    const hasWebScore = typeof item.web_score === "number" && Number.isFinite(item.web_score);
+    let badge = "";
+    if (hasWebScore) {
+      const tip = count > 0
+        ? `近 30 天 HN 討論數：${item.web_score}（站內搜尋：${count}）`
+        : `近 30 天 HN 討論數：${item.web_score}`;
+      badge = `<span class="top-ai-count" title="${tip}">${formatHeatScore(item.web_score)}</span>`;
+    } else if (count > 0) {
+      badge = `<span class="top-ai-count" title="站內搜尋次數">${count}</span>`;
+    }
     const term = escapeHtml(item.term);
     const url = escapeHtml(item.url);
     return `
@@ -34,13 +47,25 @@ function renderTopAiKeywords(items) {
         <button type="button" class="top-ai-trigger" data-keyword="${term}">
           <span class="top-ai-rank">${index + 1}</span>
           <span class="top-ai-term">${term}</span>
-          ${countBadge}
+          ${badge}
         </button>
         <a class="top-ai-ext" href="${url}" data-keyword="${term}" target="_blank" rel="noopener noreferrer" aria-label="直接以 Google 搜尋 ${term}" title="直接 Google 搜尋">↗</a>
       </div>
     `;
   }).join("");
   syncActiveTopKeyword(queryInput.value);
+}
+
+async function refreshTopAiKeywords() {
+  if (!topAiKeywords) return;
+  try {
+    const response = await fetch("/api/top-ai-keywords");
+    if (!response.ok) return;
+    const data = await response.json();
+    if (Array.isArray(data.items)) renderTopAiKeywords(data.items);
+  } catch {
+    // Keep server-rendered fallback order
+  }
 }
 
 async function recordExternalKeywordHit(keyword) {
@@ -60,6 +85,7 @@ async function recordExternalKeywordHit(keyword) {
 
 if (topAiKeywords) {
   syncActiveTopKeyword(queryInput.value);
+  refreshTopAiKeywords();
   topAiKeywords.addEventListener("click", (event) => {
     const extLink = event.target.closest(".top-ai-ext");
     if (extLink) {
